@@ -1,0 +1,4 @@
+# UNTESTED in the authoring environment (no Docker daemon run). The tested path is the local SQLite + `elsewhere serve` flow in README.md.
+services:
+  db:    { image: pgvector/pgvector:pg16, environment: { POSTGRES_PASSWORD: elsewhere, POSTGRES_DB: elsewhere }, ports: ["5432:5432"] }
+  redis: { image: redis:7, ports: ["6379:6379"] }
