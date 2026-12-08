@@ -7,7 +7,7 @@ from . import visa as V
 DEFAULT_PREFS = {
     "exclude_countries": ["India"], "max_job_age_days": 7, "include_older": False,
     "work_authorised_countries": [],           # countries where the candidate already has the right to work
-    "require_visa_evidence": True, "min_score": 40,
+    "require_visa_evidence": True, "require_entry_signal": True, "min_score": 40,
     "target_terms": ["data analyst", "business analyst", "analytics", "artificial intelligence", "finance", "graduate", "associate", "junior", "entry level"],
     "exclude_title_terms": ["intern", "internship", "volunteer", "unpaid", "scholarship", "apprentice", "phd", "fellowship"],
     "senior_terms": ["senior", "staff", "principal", "director", "head of", "vp ", "vice president", "lead", "manager", "chief", "architect"],
@@ -42,15 +42,19 @@ def evaluate(job: dict, visa: dict, cand: dict, prefs: dict | None = None, now: 
     if vclass in (V.SPONSORSHIP_UNAVAILABLE, V.LOCAL_AUTH_REQUIRED, V.CONFLICT):
         authorised = country in p["work_authorised_countries"]
         if not authorised: fails.append(f"Immigration gate: {vclass}")
+    elif vclass == V.INTL_REMOTE:
+        if not job.get("remote"): fails.append("International-remote wording found but the role is not marked remote")
     elif vclass in OK_VISA: pass
     elif rclass == V.RELOC_CONFIRMED and country in p["work_authorised_countries"]: pass
     elif p["require_visa_evidence"]:
         fails.append("No confirmed visa/work-permit support or established work eligibility" +
                      (" (relocation alone does not imply visa sponsorship)" if rclass == V.RELOC_CONFIRMED else ""))
-    senior = any(s in title for s in p["senior_terms"]); entry = any(s in title or s in desc.lower()[:600] for s in p["entry_terms"])
+    senior = any(s in title for s in p["senior_terms"]); entry = any(s in title for s in p["entry_terms"]) or bool(re.search(r"new grad|recent graduate|early[- ]career|entry[- ]level|graduate (?:program|scheme|role)", desc.lower()))
     if senior and not entry: fails.append("Seniority mismatch for an early-career candidate")
     m = re.findall(r"(\d+)\s*\+?\s*(?:-\s*\d+\s*)?years", desc.lower())
     req_years = max((int(x) for x in m), default=0)
+    if p["require_entry_signal"] and not senior and not entry and not (0 < req_years <= 2) and not re.search(r"no (?:prior |previous )?experience (?:is )?(?:required|necessary)|recent graduates?|0\s*-\s*2 years", desc.lower()):
+        fails.append("No early-career signal (title/description/years); not assumed to be entry-level")
     if req_years >= 5: fails.append(f"Requires ~{req_years}+ years of experience")
     elif req_years >= 3: warns.append(f"Mentions {req_years}+ years of experience")
     if fails: return {"eligible": False, "score": None, "gate_failures": fails, "warnings": warns}

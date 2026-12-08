@@ -77,10 +77,9 @@ _RELOC_POS = re.compile(r"""(
 )""", re.I | re.X)
 _RELOC_NEG = re.compile(r"(?:no|not\s+(?:offer|provide)\w*|unable\s+to\s+(?:offer|provide))\s+(?:\w+\s+){0,3}relocation|relocation\s+(?:assistance\s+|support\s+)?(?:is\s+)?not\s+(?:available|provided|offered)", re.I)
 _INTL_REMOTE = re.compile(r"""(
-  work\ from\ anywhere|remote\ (?:anywhere|worldwide|globally|from\ any(?:where|\ country))
+  (?:you\ (?:can|may)\ )?work\ (?:remotely\ )?from\ (?:anywhere\ in\ the\ world|any\ country)|remote\ (?:anywhere|worldwide|globally|from\ any(?:where|\ country))
  |(?:open|available)\ to\ (?:candidates|applicants)\ (?:located\ |based\ |residing\ )?(?:in|from)\ (?:any|india|worldwide|all)
  |(?:hire|hiring)\ (?:remote(?:ly)?\ )?(?:in|across)\ (?:over\ |more\ than\ )?\d+\ countries
- |globally\ distributed|fully\ distributed\ team\ (?:across|in\ \d+)
 )""", re.I | re.X)
 _QUESTION = re.compile(r"^\s*(?:do|will|are|have|would|can)\s+you\b|\?\s*$", re.I)  # screening-question text is not evidence
 

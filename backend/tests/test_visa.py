@@ -44,10 +44,15 @@ def test_work_permit_assistance():
     assert c("We will assist you with your work permit application.").visa_class == WORK_PERMIT_CONFIRMED
 
 def test_intl_remote():
-    assert c("This is a fully remote role; you can work from anywhere.").visa_class == INTL_REMOTE
+    assert c("This is a fully remote role; you can work from any country.").visa_class == INTL_REMOTE
 
 def test_relocation_negative():
     assert c("No relocation assistance is offered.").relocation_class == RELOC_UNAVAILABLE
 
 def test_willing_to_relocate_not_evidence():
     assert c("Candidates should be willing to relocate to Berlin.").relocation_class == RELOC_NONE
+
+def test_marketing_text_is_not_intl_remote():
+    for t in ["MongoDB's globally distributed data platform helps organizations.", "We believe you can do your best work from anywhere.",
+              "ClickHouse is a globally distributed company and remote-friendly."]:
+        assert c(t).visa_class == UNKNOWN, t

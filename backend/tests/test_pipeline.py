@@ -92,3 +92,9 @@ def test_ineligible_job_cannot_be_submitted(s):
     cand = S.seed_candidate(s); j = _mk(s, "We cannot sponsor visas."); S.run_matching(s, cand)
     a = S.create_application(s, cand, j); S.approve(s, a.id)
     assert not P.authorize_submission(s, a.id, "user").allowed
+
+def test_no_entry_signal_fails(s):
+    cand = S.seed_candidate(s); j = _mk(s, "Visa sponsorship is available.", title="Strategic Account Executive", key="z")
+    S.run_matching(s, cand)
+    m = s.query(M.Match).filter_by(job_id=j.id).one()
+    assert not m.eligible and any("early-career" in f for f in m.detail["gate_failures"])
