@@ -72,6 +72,50 @@ def pause(on: bool = True):
     """Emergency stop for all automation and submissions."""
     s = _s(); S.pause_all(s, on, actor="cli"); s.commit(); out({"emergency_stop": on})
 
+cv_app = typer.Typer(help="CV import, profile, tailoring")
+app.add_typer(cv_app, name="cv")
+
+@cv_app.command("import")
+def cv_import(path: str):
+    """Parse a PDF/DOCX/TXT CV into a draft profile (review it, then run `cv confirm`)."""
+    from . import profile as PR
+    s = _s(); c = S.seed_candidate(s); p = PR.import_cv(s, c, path); s.commit()
+    out({"name": p["personal"]["name"], "sections": p["sections_found"], "education": len(p["education"]), "experience": len(p["experience"]),
+         "projects": len(p["projects"]), "skills": len(p["skills"]), "evidence_items": len(p["evidence"]), "warnings": p["parse_warnings"], "confirmed": False})
+
+@cv_app.command("show")
+def cv_show():
+    from . import profile as PR
+    s = _s(); c = S.seed_candidate(s); r = PR.get_profile_row(s, c)
+    out({"confirmed": r.confirmed, **{k: v for k, v in r.data.items() if k != "evidence"}} if r else {"error": "no profile; run `elsewhere cv import <file>`"})
+
+@cv_app.command("confirm")
+def cv_confirm():
+    """Confirm the parsed CV content is accurate. Required before tailoring."""
+    from . import profile as PR
+    s = _s(); c = S.seed_candidate(s); PR.confirm_profile(s, c); s.commit(); out({"confirmed": True})
+
+@cv_app.command("work-auth")
+def cv_work_auth(country: str, authorised: bool = typer.Option(..., "--authorised/--not-authorised"), sponsorship: bool = typer.Option(..., "--needs-sponsorship/--no-sponsorship"),
+                 basis: str = typer.Option(None), visa_type: str = typer.Option(None)):
+    """Record YOUR work-authorisation status for a country. Never inferred by the system."""
+    from . import profile as PR
+    s = _s(); c = S.seed_candidate(s); PR.set_work_authorisation(s, c, country, authorised=authorised, requires_sponsorship=sponsorship, basis=basis, visa_type=visa_type); s.commit()
+    out({"country": country, "authorised": authorised, "requires_sponsorship": sponsorship})
+
+@cv_app.command("tailor")
+def cv_tailor(job_id: int, mode: str = "conservative", save_docx: str = typer.Option(None, help="write the résumé as DOCX to this path")):
+    from . import documents as D, tailor as T
+    s = _s(); c = S.seed_candidate(s); r = D.tailor_for_job(s, c, s.get(M.Job, job_id), mode); s.commit()
+    if save_docx: open(save_docx, "wb").write(T.render_docx(r["resume"]["markdown"]))
+    out({"document_ids": r["document_ids"], "changes": r["resume"]["changes"], "llm_used": r["resume"]["llm_used"], "warnings": r["resume"]["warnings"],
+         "diff": r["diff"]["unified"][:3000], "resume": r["resume"]["markdown"], "cover_letter": r["cover_letter"]["markdown"]})
+
+@cv_app.command("answer")
+def cv_answer(job_id: int, question: str):
+    from . import documents as D
+    s = _s(); c = S.seed_candidate(s); out(D.answer_for_job(s, c, s.get(M.Job, job_id), question))
+
 @app.command()
 def serve(port: int = 8000):
     import uvicorn; uvicorn.run("elsewhere.api:app", host="127.0.0.1", port=port)

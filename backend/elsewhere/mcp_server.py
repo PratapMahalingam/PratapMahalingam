@@ -43,5 +43,23 @@ def pause_all_automation() -> dict:
     from .db import session
     with session() as s: S.pause_all(s, True, "mcp"); s.commit(); return {"emergency_stop": True}
 
+@mcp.tool()
+def get_profile() -> dict:
+    """Candidate profile status and parsed CV (contact details included; treat as private)."""
+    from .api import get_profile as gp
+    return gp()
+
+@mcp.tool()
+def tailor_documents(job_id: int, mode: str = "conservative") -> dict:
+    """Generate an evidence-bound résumé + cover letter draft. Never fabricates; stored as drafts, never submitted."""
+    from .api import tailor, Tailor
+    return tailor(job_id, Tailor(mode=mode))
+
+@mcp.tool()
+def answer_screening_question(job_id: int, question: str) -> dict:
+    """Answer from CV/answer bank; legal and sensitive questions return status needs_user instead of a guess."""
+    from .api import answer, Q
+    return answer(job_id, Q(question=question))
+
 def main(): mcp.run()
 if __name__ == "__main__": main()

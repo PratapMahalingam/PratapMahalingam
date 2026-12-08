@@ -79,3 +79,60 @@ def receipt(aid: int):
 @app.post("/api/emergency-stop/{on}")
 def stop(on: bool):
     with session() as s: S.pause_all(s, on, "api"); s.commit(); return {"emergency_stop": on}
+
+# ---- profile / CV / tailoring ----
+from fastapi import Request
+from . import profile as PR, documents as D, answers as A
+
+@app.post("/api/cv")
+async def upload_cv(request: Request, filename: str):
+    data = await request.body()
+    if len(data) > 10_000_000: raise HTTPException(413, "CV larger than 10 MB")
+    from . import cv as CV
+    try: text = CV.extract_text(data, filename)
+    except ValueError as e: raise HTTPException(400, str(e))
+    with session() as s:
+        c = S.seed_candidate(s)
+        try: p = PR.import_cv(s, c, text=text, filename=filename)
+        except ValueError as e: raise HTTPException(400, str(e))
+        s.commit(); return {"confirmed": False, "warnings": p["parse_warnings"], "counts": {k: len(p[k]) for k in ("education", "experience", "projects", "skills")}}
+
+@app.get("/api/profile")
+def get_profile():
+    with session() as s:
+        r = PR.get_profile_row(s, S.seed_candidate(s))
+        return {"imported": bool(r), "confirmed": bool(r and r.confirmed), "profile": {k: v for k, v in r.data.items() if k != "evidence"} if r else None}
+
+@app.post("/api/profile/confirm")
+def confirm_profile():
+    with session() as s:
+        try: PR.confirm_profile(s, S.seed_candidate(s))
+        except ValueError as e: raise HTTPException(400, str(e))
+        s.commit(); return {"confirmed": True}
+
+class WorkAuth(BaseModel):
+    country: str; authorised: bool; requires_sponsorship: bool; basis: str | None = None; visa_type: str | None = None
+@app.put("/api/profile/work-authorisation")
+def work_auth(b: WorkAuth):
+    with session() as s:
+        PR.set_work_authorisation(s, S.seed_candidate(s), b.country, authorised=b.authorised, requires_sponsorship=b.requires_sponsorship, basis=b.basis, visa_type=b.visa_type); s.commit(); return {"ok": True}
+
+class Tailor(BaseModel): mode: str = "conservative"
+@app.post("/api/jobs/{job_id}/tailor")
+def tailor(job_id: int, b: Tailor):
+    with session() as s:
+        j = s.get(M.Job, job_id)
+        if not j: raise HTTPException(404, "job not found")
+        try: r = D.tailor_for_job(s, S.seed_candidate(s), j, b.mode)
+        except PermissionError as e: raise HTTPException(409, str(e))
+        except ValueError as e: raise HTTPException(400, str(e))
+        s.commit(); return {"document_ids": r["document_ids"], "resume": r["resume"]["markdown"], "changes": r["resume"]["changes"], "diff": r["diff"], "cover_letter": r["cover_letter"]["markdown"], "llm_used": r["resume"]["llm_used"]}
+
+class Q(BaseModel): question: str
+@app.post("/api/jobs/{job_id}/answer")
+def answer(job_id: int, b: Q):
+    with session() as s:
+        j = s.get(M.Job, job_id)
+        if not j: raise HTTPException(404, "job not found")
+        try: return D.answer_for_job(s, S.seed_candidate(s), j, b.question)
+        except PermissionError as e: raise HTTPException(409, str(e))

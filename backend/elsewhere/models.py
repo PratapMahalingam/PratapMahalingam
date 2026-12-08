@@ -119,3 +119,31 @@ class AuditLog(Base):
     actor: Mapped[str] = mapped_column(String(60))
     action: Mapped[str] = mapped_column(String(80))
     detail: Mapped[dict] = mapped_column(JSON, default=dict)
+
+class CandidateProfile(Base):
+    """Structured profile parsed from the user's CV. `data` holds evidence items; raw CV text never leaves the DB."""
+    __tablename__ = "candidate_profiles"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    candidate_id: Mapped[int] = mapped_column(ForeignKey("candidates.id"), unique=True)
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
+    raw_text: Mapped[str] = mapped_column(Text, default="")
+    source_filename: Mapped[str | None] = mapped_column(String(300))
+    source_sha256: Mapped[str | None] = mapped_column(String(64))
+    confirmed: Mapped[bool] = mapped_column(Boolean, default=False)   # user must confirm parsed content before tailoring
+    imported_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+
+class GeneratedDocument(Base):
+    """Every résumé / cover letter version is kept permanently (never overwritten)."""
+    __tablename__ = "generated_documents"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    candidate_id: Mapped[int] = mapped_column(ForeignKey("candidates.id"))
+    job_id: Mapped[int | None] = mapped_column(ForeignKey("jobs.id"))
+    application_id: Mapped[int | None] = mapped_column(ForeignKey("applications.id"))
+    kind: Mapped[str] = mapped_column(String(30))        # resume | cover_letter
+    mode: Mapped[str] = mapped_column(String(30))
+    content: Mapped[str] = mapped_column(Text)
+    evidence_ids: Mapped[list] = mapped_column(JSON, default=list)
+    diff: Mapped[dict] = mapped_column(JSON, default=dict)
+    llm_used: Mapped[bool] = mapped_column(Boolean, default=False)
+    status: Mapped[str] = mapped_column(String(20), default="draft")   # draft | approved | submitted
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
