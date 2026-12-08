@@ -1,0 +1,13 @@
+[project]
+name = "elsewhere"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["fastapi","uvicorn","sqlalchemy>=2","httpx","typer","pydantic>=2","beautifulsoup4","lxml","cryptography","mcp","playwright","apscheduler","pypdf","python-docx"]
+[project.optional-dependencies]
+dev = ["pytest","pytest-asyncio"]
+[project.scripts]
+elsewhere = "elsewhere.cli:app"
+[tool.setuptools.packages.find]
+include = ["elsewhere*"]
+[tool.pytest.ini_options]
+testpaths = ["tests"]

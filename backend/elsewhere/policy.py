@@ -1,0 +1,63 @@
+"""Single submission-authorisation function. API, CLI, MCP and scheduler must all call `authorize_submission`."""
+from __future__ import annotations
+import datetime as dt
+from dataclasses import dataclass, field
+from sqlalchemy import select, func
+from . import models as M
+
+SUBMITTED_LIKE = ("submitted", "interviewing", "offer", "rejected", "no_response", "withdrawn", "submission_uncertain", "applying")
+DEFAULT_AUTO = {"enabled": False, "daily_cap": 5, "weekly_cap": 20, "min_score": 60, "require_visa_confirmed": True,
+                "company_blocklist": [], "company_allowlist": [], "country_filter": []}
+
+@dataclass
+class Decision:
+    allowed: bool
+    reasons: list[str] = field(default_factory=list)
+
+def get_setting(s, key, default):
+    r = s.get(M.Settings, key)
+    return {**default, **r.value} if r and isinstance(default, dict) else (r.value if r else default)
+
+def set_setting(s, key, value):
+    r = s.get(M.Settings, key)
+    if r: r.value = value
+    else: s.add(M.Settings(key=key, value=value))
+
+def audit(s, actor, action, **detail): s.add(M.AuditLog(actor=actor, action=action, detail=detail))
+
+def authorize_submission(s, application_id: int, actor: str, *, now: dt.datetime | None = None) -> Decision:
+    now = now or M.now()
+    a = s.get(M.Application, application_id)
+    d = Decision(True)
+    def deny(r): d.allowed = False; d.reasons.append(r)
+    if a is None: return Decision(False, ["application not found"])
+    if get_setting(s, "emergency_stop", False): deny("emergency stop is active")
+    if get_setting(s, "automation_paused", False) and actor in ("scheduler", "autonomous"): deny("automation is paused")
+    if a.state == "submission_uncertain": deny("previous outcome uncertain; never auto-retried, user must verify manually")
+    if a.state in ("submitted", "interviewing", "offer", "rejected", "applying"): deny(f"already {a.state}")
+    if a.state not in ("awaiting_review", "approved", "preparing", "shortlisted"): deny(f"state '{a.state}' cannot be submitted")
+    dup = s.scalar(select(M.Application).where(M.Application.candidate_id == a.candidate_id, M.Application.dedupe_key == a.dedupe_key,
+                    M.Application.id != a.id, M.Application.state.in_(SUBMITTED_LIKE)))
+    if dup: deny(f"duplicate of application {dup.id} (same vacancy under another URL/source)")
+    m = s.scalar(select(M.Match).where(M.Match.candidate_id == a.candidate_id, M.Match.job_id == a.job_id))
+    if not m or not m.eligible: deny("job does not pass hard eligibility gates (visa/work authorisation, country, freshness)")
+    if a.job.status in ("expired", "duplicate"): deny(f"job is {a.job.status}")
+    if actor in ("scheduler", "autonomous"):
+        cfg = get_setting(s, "auto_apply", DEFAULT_AUTO)
+        if a.mode != "autonomous" or not cfg["enabled"]: deny("autonomous mode not explicitly enabled")
+        else:
+            if m and (m.score or 0) < cfg["min_score"]: deny(f"score below autonomous minimum {cfg['min_score']}")
+            co = a.job.company.name.lower()
+            if co in [x.lower() for x in cfg["company_blocklist"]]: deny("company blocklisted")
+            if cfg["company_allowlist"] and co not in [x.lower() for x in cfg["company_allowlist"]]: deny("company not in allowlist")
+            if cfg["country_filter"] and a.job.country not in cfg["country_filter"]: deny("country not in allowed list")
+            if cfg["require_visa_confirmed"] and a.job.visa and a.job.visa.visa_class not in ("visa_sponsorship_confirmed", "work_permit_assistance_confirmed", "international_remote_supported"):
+                deny("visa support not confirmed")
+            for label, days, cap in (("daily", 1, cfg["daily_cap"]), ("weekly", 7, cfg["weekly_cap"])):
+                n = s.scalar(select(func.count()).select_from(M.Application).where(M.Application.candidate_id == a.candidate_id,
+                    M.Application.mode == "autonomous", M.Application.state.in_(SUBMITTED_LIKE), M.Application.updated_at >= now - dt.timedelta(days=days)))
+                if n >= cap: deny(f"{label} cap reached ({n}/{cap})")
+    else:  # manual / review / api / cli / mcp on behalf of the user
+        if not a.approved_by_user: deny("explicit per-application user approval required")
+    audit(s, actor, "authorize_submission", application_id=a.id, allowed=d.allowed, reasons=d.reasons)
+    return d

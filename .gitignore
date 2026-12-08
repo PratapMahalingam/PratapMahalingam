@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+data/
+*.db
+*.sqlite*
+.env
+node_modules/
+.next/
+uploads/
+screenshots/
+*.pdf
+*.docx
+.pytest_cache/
