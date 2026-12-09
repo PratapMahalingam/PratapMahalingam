@@ -29,9 +29,9 @@ def test_api_requires_auth_and_scopes(s, client):
     j = _mk(s, "Visa sponsorship is available.", key="sec1"); cand = S.seed_candidate(s); S.run_matching(s, cand); a = S.create_application(s, cand, j); s.commit()
     h = {"Authorization": f"Bearer {mcp}"}
     assert anon.get("/api/overview", headers=h).status_code == 200
-    assert anon.post(f"/api/applications/{a.id}/approve", headers=h).status_code == 403                    # no approve scope
-    cli = AU.create_token(s, u, "cli", "cli", ["read", "write", "approve"]); s.commit()
-    assert anon.post(f"/api/applications/{a.id}/approve", headers={"Authorization": f"Bearer {cli}"}).status_code == 200
+    body = {"form_url": "https://x.test/a", "resume_sha256": "0" * 64, "answers": {}, "packet_hash": "x", "password": "correct horse battery"}
+    assert anon.post(f"/api/applications/{a.id}/approve", headers=h, json=body).status_code == 403          # no approve scope
+    with pytest.raises(ValueError): AU.create_token(s, u, "cli", "cli", ["read", "write", "approve"])      # no token kind can carry approve
     ro = AU.create_user(s, "ro@x.test", "another long password", "readonly"); rt = AU.create_token(s, ro, "r", "cli", ["read", "write"]); s.commit()
     assert anon.post("/api/emergency-stop/true", headers={"Authorization": f"Bearer {rt}"}).status_code == 403   # readonly role capped to read
 

@@ -89,14 +89,48 @@ def applications():
         return [{"id": a.id, "state": a.state, "mode": a.mode, "approved": a.approved_by_user, "company": a.job.company.name, "title": a.job.title, "url": a.job.job_url}
                 for a in s.scalars(select(M.Application).order_by(M.Application.id.desc()))]
 
+class PacketIn(BaseModel):
+    form_url: str; resume_sha256: str; answers: dict = {}
+
+@app.post("/api/applications/{aid}/packet")
+def packet(aid: int, b: PacketIn):
+    """Compute the exact payload (and its hash) that an approval would bind. Read-only; approving still needs the password."""
+    from . import approvals as AP
+    with session() as s:
+        a = s.get(M.Application, aid)
+        if not a: raise HTTPException(404, "application not found")
+        pk = AP.build_packet(s, a, form_url=b.form_url, resume_sha256=b.resume_sha256, answers=b.answers); return {"packet": pk, "packet_hash": AP.packet_hash(pk)}
+
+class ApproveIn(PacketIn):
+    packet_hash: str; password: str
+
 @app.post("/api/applications/{aid}/approve")
-def approve(aid: int, request: Request):
+def approve(aid: int, b: ApproveIn, request: Request):
+    """Approve ONE exact payload. Only the owner's interactive browser session may call this (never an API token, even if it somehow carried a scope)
+    and the owner's password must be re-entered. The approval is bound to employer + vacancy + payload hash, expires, and is single-use."""
     uid, kind = request.state.principal
-    with session() as s: a = S.approve(s, aid, f"user:{uid}:{kind}"); s.commit(); return {"id": a.id, "state": a.state}
+    if kind != "session": raise HTTPException(403, "approvals need the owner's interactive session; API tokens can never approve")
+    with session() as s:
+        try: a = S.approve(s, aid, user_id=uid, password=b.password, form_url=b.form_url, resume_sha256=b.resume_sha256, answers=b.answers, packet_hash=b.packet_hash)
+        except PermissionError as e: raise HTTPException(403, str(e))
+        except LookupError as e: raise HTTPException(404, str(e))
+        except ValueError as e: raise HTTPException(409, str(e))
+        s.commit(); return {"id": a.id, "state": a.state, "approved": a.approved_by_user}
+
+@app.post("/api/applications/{aid}/revoke-approval")
+def revoke_approval(aid: int, request: Request):
+    from . import approvals as AP
+    uid, kind = request.state.principal
+    with session() as s: n = AP.revoke(s, aid, f"user:{uid}:{kind}"); s.commit(); return {"revoked": n}
 
 @app.post("/api/applications/{aid}/authorize")
-def authorize(aid: int):
-    with session() as s: d = P.authorize_submission(s, aid, "user"); s.commit(); return {"allowed": d.allowed, "reasons": d.reasons}
+def authorize(aid: int, b: PacketIn | None = None):
+    """Report whether policy would allow submission now. Never submits and never consumes an approval."""
+    from . import approvals as AP
+    with session() as s:
+        a = s.get(M.Application, aid); ph = None
+        if a and b: ph = AP.packet_hash(AP.build_packet(s, a, form_url=b.form_url, resume_sha256=b.resume_sha256, answers=b.answers))
+        d = P.authorize_submission(s, aid, "user", packet_hash=ph); s.commit(); return {"allowed": d.allowed, "reasons": d.reasons}
 
 @app.get("/api/applications/{aid}/receipt")
 def receipt(aid: int):

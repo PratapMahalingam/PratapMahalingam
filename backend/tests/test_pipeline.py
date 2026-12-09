@@ -1,4 +1,5 @@
 import json, pathlib, datetime as dt
+from tests.conftest import approve_app
 from elsewhere import models as M, services as S, policy as P
 from elsewhere.adapters import ADAPTERS, detect_ats
 FX = pathlib.Path(__file__).parent / "fixtures"
@@ -63,7 +64,8 @@ def _app(s, **kw):
 def test_policy_requires_approval_and_dedupes(s):
     cand, j, a = _app(s)
     assert not P.authorize_submission(s, a.id, "user").allowed
-    S.approve(s, a.id); assert P.authorize_submission(s, a.id, "user").allowed
+    h = approve_app(s, a); assert P.authorize_submission(s, a.id, "user", packet_hash=h).allowed
+    assert P.authorize_submission(s, a.id, "user", consume=True, packet_hash=h).allowed
     # same vacancy under another URL/board -> same application
     j2 = _mk(s, "Visa sponsorship is available.", key="other", co="Acme")
     assert S.create_application(s, cand, j2).id == a.id
@@ -71,17 +73,21 @@ def test_policy_requires_approval_and_dedupes(s):
     assert a.state == "submitted" and not P.authorize_submission(s, a.id, "user").allowed
 
 def test_uncertain_never_retried_and_no_confirm_no_submit(s):
-    cand, j, a = _app(s); S.approve(s, a.id)
+    cand, j, a = _app(s); approve_app(s, a)
     S.record_outcome(s, a.id, confirmation_text=None)
     assert a.state == "submission_uncertain" and not s.query(M.Receipt).count()
     d = P.authorize_submission(s, a.id, "user"); assert not d.allowed and "uncertain" in " ".join(d.reasons)
 
 def test_emergency_stop_and_autonomous_scope(s):
-    cand, j, a = _app(s); S.approve(s, a.id)
-    assert not P.authorize_submission(s, a.id, "scheduler").allowed          # autonomous not enabled
+    cand, j, a = _app(s); h = approve_app(s, a)
+    assert not P.authorize_submission(s, a.id, "scheduler", packet_hash=h).allowed          # autonomous not enabled
     a.mode = "autonomous"; P.set_setting(s, "auto_apply", {"enabled": True, "daily_cap": 1, "min_score": 10})
-    assert P.authorize_submission(s, a.id, "scheduler").allowed
-    S.pause_all(s); assert not P.authorize_submission(s, a.id, "user").allowed
+    assert P.authorize_submission(s, a.id, "scheduler", packet_hash=h).allowed               # caps pass AND the user approved this exact payload
+    S.pause_all(s); assert not P.authorize_submission(s, a.id, "user", packet_hash=h).allowed
+
+def test_autonomous_actor_still_needs_individual_approval(s):
+    cand, j, a = _app(s, key="auto-noapp"); a.mode = "autonomous"; P.set_setting(s, "auto_apply", {"enabled": True, "daily_cap": 5, "min_score": 10})
+    d = P.authorize_submission(s, a.id, "scheduler"); assert not d.allowed and "approval" in " ".join(d.reasons)
 
 def test_autonomous_daily_cap(s):
     cand, j, a = _app(s, key="1", title="Graduate Analyst One"); a.mode = "autonomous"
@@ -92,8 +98,8 @@ def test_autonomous_daily_cap(s):
 
 def test_ineligible_job_cannot_be_submitted(s):
     cand = S.seed_candidate(s); j = _mk(s, "We cannot sponsor visas."); S.run_matching(s, cand)
-    a = S.create_application(s, cand, j); S.approve(s, a.id)
-    assert not P.authorize_submission(s, a.id, "user").allowed
+    a = S.create_application(s, cand, j); h = approve_app(s, a)
+    assert not P.authorize_submission(s, a.id, "user", packet_hash=h).allowed
 
 def test_no_entry_signal_fails(s):
     cand = S.seed_candidate(s); j = _mk(s, "Visa sponsorship is available.", title="Strategic Account Executive", key="z")
@@ -118,8 +124,8 @@ def test_verify_tier_cannot_be_submitted(s):
     from elsewhere import policy as P
     cand = S.seed_candidate(s); _mk(s, "We offer visa sponsorship.", key="q1", title="Graduate Analyst A", co="Delta")
     b = _mk(s, "Great team.", key="q2", title="Graduate Analyst B", co="Delta"); S.derive_company_policy(s, b.company); S.run_matching(s, cand)
-    ap = S.create_application(s, cand, b); S.approve(s, ap.id)
-    assert not P.authorize_submission(s, ap.id, "user").allowed
+    ap = S.create_application(s, cand, b); h = approve_app(s, ap)
+    assert not P.authorize_submission(s, ap.id, "user", packet_hash=h).allowed
 
 
 def test_empty_listing_does_not_expire_jobs(s):

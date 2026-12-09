@@ -44,7 +44,8 @@ def verify_audit_chain(s) -> tuple[bool, int | None]:
         prev = e.hash
     return True, None
 
-def authorize_submission(s, application_id: int, actor: str, *, now: dt.datetime | None = None) -> Decision:
+def authorize_submission(s, application_id: int, actor: str, *, packet_hash: str | None = None, consume: bool = False, now: dt.datetime | None = None) -> Decision:
+    from . import approvals as AP
     now = now or M.now()
     a = s.get(M.Application, application_id)
     d = Decision(True)
@@ -83,7 +84,9 @@ def authorize_submission(s, application_id: int, actor: str, *, now: dt.datetime
                 n = s.scalar(select(func.count()).select_from(M.Application).where(M.Application.candidate_id == a.candidate_id,
                     M.Application.mode == "autonomous", M.Application.state.in_(SUBMITTED_LIKE), M.Application.updated_at >= now - dt.timedelta(days=days)))
                 if n >= cap: deny(f"{label} cap reached ({n}/{cap})")
-    else:  # manual / review / api / cli / mcp on behalf of the user
-        if not a.approved_by_user: deny("explicit per-application user approval required")
-    audit(s, actor, "authorize_submission", application_id=a.id, allowed=d.allowed, reasons=d.reasons)
+    # EVERY actor (manual, scheduler, autonomous, agent) needs a valid, unexpired, unused approval bound to this exact payload.
+    ap, why = AP.check(s, a.id, packet_hash, now)
+    if ap is None: deny(why)
+    if d.allowed and consume and ap is not None: AP.consume(s, ap, now)
+    audit(s, actor, "authorize_submission", application_id=a.id, allowed=d.allowed, consumed=bool(d.allowed and consume), reasons=d.reasons)
     return d

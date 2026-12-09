@@ -98,6 +98,20 @@ class Application(Base):
     job: Mapped[Job] = relationship()
     __table_args__ = (UniqueConstraint("candidate_id", "dedupe_key"),)
 
+class Approval(Base):
+    """A user's approval of ONE exact submission payload. Single-use, expiring, bound to a payload hash; created only after password re-authentication."""
+    __tablename__ = "approvals"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id"), index=True)
+    payload_hash: Mapped[str] = mapped_column(String(64))
+    summary: Mapped[dict] = mapped_column(JSON, default=dict)      # employer/title/url/resume hash/answer keys; never answer values
+    approver_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    method: Mapped[str] = mapped_column(String(30), default="password_reauth")
+    status: Mapped[str] = mapped_column(String(12), default="active")   # active | consumed | revoked
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+    expires_at: Mapped[dt.datetime] = mapped_column(DateTime)
+    consumed_at: Mapped[dt.datetime | None] = mapped_column(DateTime)
+
 class Receipt(Base):
     __tablename__ = "receipts"
     id: Mapped[int] = mapped_column(primary_key=True)

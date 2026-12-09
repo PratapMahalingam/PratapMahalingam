@@ -138,15 +138,21 @@ def create_application(s, cand: M.Candidate, job: M.Job, mode="review") -> M.App
     a = M.Application(candidate_id=cand.id, job_id=job.id, dedupe_key=key, state="shortlisted", mode=mode); s.add(a); s.flush()
     audit(s, "system", "application_created", application_id=a.id); return a
 
-def approve(s, app_id: int, actor="user") -> M.Application:
-    a = s.get(M.Application, app_id); a.approved_by_user = True; a.state = "awaiting_review" if a.state in ("shortlisted", "preparing") else a.state
-    audit(s, actor, "approved", application_id=app_id); return a
+def approve(s, app_id: int, *, user_id: int, password: str, form_url: str, resume_sha256: str, answers: dict, packet_hash: str) -> M.Application:
+    """The ONLY way to approve a submission: owner re-authentication + the hash of the exact payload they reviewed. See approvals.py."""
+    from . import approvals as AP
+    a = s.get(M.Application, app_id)
+    if a is None: raise LookupError("application not found")
+    AP.approve(s, app_id, user_id=user_id, password=password, packet=AP.build_packet(s, a, form_url=form_url, resume_sha256=resume_sha256, answers=answers), expected_hash=packet_hash)
+    return a
 
 def record_outcome(s, app_id: int, *, confirmation_text: str | None, reference: str | None = None, payload: dict | None = None,
                    screenshot: str | None = None, actor="browser-agent") -> M.Application:
     """Only mark `submitted` when confirmation evidence exists; otherwise `submission_uncertain` (never auto-retried)."""
     a = s.get(M.Application, app_id)
     if confirmation_text and confirmation_text.strip():
+        used = s.scalar(select(M.Approval).where(M.Approval.application_id == app_id, M.Approval.status == "consumed"))
+        if used is None: raise PermissionError("cannot record 'submitted': no consumed approval exists for this application")
         a.state = "submitted"
         s.add(M.Receipt(application_id=a.id, payload=payload or {}, confirmation_text=confirmation_text, confirmation_reference=reference, screenshot_path=screenshot))
     else:

@@ -50,7 +50,7 @@ def resolve(s, raw: str | None, now: dt.datetime | None = None) -> Principal | N
         t = s.scalar(select(M.ApiToken).where(M.ApiToken.token_hash == h, M.ApiToken.revoked == False))  # noqa
         if not t: return None
         u = s.get(M.User, t.user_id); t.last_used = now
-        sc = set(t.scopes) if u.role == "owner" else set(t.scopes) & {"read"}
+        sc = (set(t.scopes) & {"read", "write"}) if u.role == "owner" else set(t.scopes) & {"read"}
         return Principal(u, t.kind, sc)
     ss = s.scalar(select(M.UserSession).where(M.UserSession.token_hash == h, M.UserSession.revoked == False))  # noqa
     if not ss or now - ss.last_seen > SESSION_IDLE or now - ss.created_at > SESSION_ABSOLUTE:
@@ -76,6 +76,18 @@ def change_password(s, user_id: int, old: str, new: str):
 
 def create_token(s, user: M.User, name: str, kind: str, scopes: list[str]) -> str:
     if kind not in ("cli", "mcp", "extension") or not set(scopes) <= SCOPES: raise ValueError("bad kind/scopes")
-    if "approve" in scopes and kind != "cli": raise ValueError("only CLI tokens may carry the 'approve' scope; MCP/extension tokens can never approve submissions")
+    if "approve" in scopes: raise ValueError("API tokens can never carry the 'approve' scope: approvals need the owner's interactive session plus password re-entry")
     raw = "els_" + secrets.token_urlsafe(32); s.add(M.ApiToken(user_id=user.id, name=name, kind=kind, scopes=scopes, token_hash=sha(raw)))
     audit(s, f"user:{user.id}", "token_created", name=name, kind=kind, scopes=scopes); return raw   # shown once, never stored
+
+
+def reauth(s, user_id: int, password: str, now: dt.datetime | None = None) -> M.User:
+    """Fresh password proof for a sensitive action. Wrong attempts count toward the same lockout as login. Raises PermissionError."""
+    now = now or M.now(); u = s.get(M.User, user_id)
+    if u is None or u.role != "owner": raise PermissionError("only the owner can approve")
+    if u.locked_until and u.locked_until > now: audit(s, f"user:{u.id}", "reauth_blocked_locked"); raise PermissionError("account locked")
+    if not verify_password(password, u.password_hash):
+        u.failed_logins += 1
+        if u.failed_logins >= MAX_FAILS: u.locked_until = now + LOCK; u.failed_logins = 0
+        audit(s, f"user:{u.id}", "reauth_failed"); s.commit(); raise PermissionError("wrong password")
+    u.failed_logins = 0; return u

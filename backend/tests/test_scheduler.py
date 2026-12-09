@@ -38,7 +38,7 @@ def test_run_prepares_but_never_submits(s):
 def test_per_company_limit_and_interview_pause(s):
     cand = S.seed_candidate(s); P.set_setting(s, "limits", {"per_company_30d": 1, "interview_pause_days": 60})
     a = _mk(s, "Visa sponsorship is available.", key="l1", title="Graduate Analyst One", co="Zed"); b = _mk(s, "Visa sponsorship is available.", key="l2", title="Graduate Analyst Two", co="Zed")
-    S.run_matching(s, cand); x = S.create_application(s, cand, a); y = S.create_application(s, cand, b); x.state = "submitted"; S.approve(s, y.id); s.commit()
-    d = P.authorize_submission(s, y.id, "user"); assert not d.allowed and "per-company limit" in " ".join(d.reasons)
+    S.run_matching(s, cand); x = S.create_application(s, cand, a); y = S.create_application(s, cand, b); x.state = "submitted"; from tests.conftest import approve_app; h = approve_app(s, y); s.commit()
+    d = P.authorize_submission(s, y.id, "user", packet_hash=h); assert not d.allowed and "per-company limit" in " ".join(d.reasons)
     P.set_setting(s, "limits", {"per_company_30d": 9, "interview_pause_days": 60}); x.state = "interviewing"; s.commit()
-    assert "paused" in " ".join(P.authorize_submission(s, y.id, "user").reasons)
+    assert "paused" in " ".join(P.authorize_submission(s, y.id, "user", packet_hash=h).reasons)

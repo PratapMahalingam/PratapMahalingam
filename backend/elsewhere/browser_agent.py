@@ -11,7 +11,7 @@ from __future__ import annotations
 import json, os, re, pathlib
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright
-from . import services as S, policy as P, security
+from . import services as S, policy as P, security, models as M
 from .db import session
 
 SIMPLE = [  # (answer-bank key, label regex)
@@ -80,7 +80,10 @@ def run_application(application_id: int, form_url: str, answers: dict, resume_pa
             final = pg.get_by_role("button", name=re.compile(r"submit application|submit$", re.I))
             if final.count() and final.first.is_visible():
                 with session() as s:
-                    d = P.authorize_submission(s, application_id, "browser-agent"); s.commit()
+                    from . import approvals as AP
+                    app_row = s.get(M.Application, application_id)
+                    ph = AP.packet_hash(AP.build_packet(s, app_row, form_url=form_url, resume_sha256=AP.file_sha256(resume_path), answers=answers))
+                    d = P.authorize_submission(s, application_id, "browser-agent", packet_hash=ph, consume=True); s.commit()
                 if not d.allowed:
                     cp.save(state="authorisation_denied", reasons=d.reasons); b.close(); return {"state": "authorisation_denied", "reasons": d.reasons, "log": log}
                 cp.save(state="submitting", step=step)

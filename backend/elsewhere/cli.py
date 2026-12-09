@@ -66,12 +66,29 @@ def prepare(job_id: int):
     s = _s(); c = S.seed_candidate(s); a = S.create_application(s, c, s.get(M.Job, job_id)); s.commit(); out({"application_id": a.id, "state": a.state})
 
 @app.command()
-def approve(application_id: int):
-    s = _s(); a = S.approve(s, application_id); s.commit(); out({"application_id": a.id, "state": a.state, "approved": a.approved_by_user})
+def approve(application_id: int, form_url: str, resume_file: str, answers_file: str = typer.Option(None, help="JSON file of answers; omit for none"), email: str = typer.Option(..., prompt=True)):
+    """Approve ONE exact submission payload. Interactive terminal only; asks for the owner's password (never read from env or args)."""
+    import sys, json as _json
+    from . import approvals as AP, auth as AU
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        typer.echo("refused: approval requires an interactive terminal and the owner's password (agents and scripts cannot approve)", err=True); raise typer.Exit(2)
+    answers = _json.load(open(answers_file)) if answers_file else {}
+    s = _s(); a = s.get(M.Application, application_id)
+    if not a: typer.echo("application not found", err=True); raise typer.Exit(1)
+    pk = AP.build_packet(s, a, form_url=form_url, resume_sha256=AP.file_sha256(resume_file), answers=answers); h = AP.packet_hash(pk)
+    typer.echo(f"\nEmployer : {pk['employer']}\nVacancy  : {pk['title']}  ({pk['job_url']})\nForm URL : {pk['form_url']}\nRésumé   : sha256 {pk['resume_sha256'][:16]}…\nAnswers  : {', '.join(pk['answers']) or '(none)'}\nPayload  : {h}\n")
+    typer.confirm("Approve submitting exactly this?", abort=True)
+    pw = typer.prompt("Owner password", hide_input=True)
+    u = s.scalar(__import__("sqlalchemy").select(M.User).where(M.User.email == email.strip().lower()))
+    if not u: typer.echo("unknown owner", err=True); raise typer.Exit(1)
+    try: S.approve(s, application_id, user_id=u.id, password=pw, form_url=form_url, resume_sha256=pk["resume_sha256"], answers=answers, packet_hash=h); s.commit()
+    except (PermissionError, ValueError) as e: s.commit(); typer.echo(f"refused: {e}", err=True); raise typer.Exit(1)
+    out({"application_id": application_id, "approved": True, "payload_hash": h, "expires_in_hours": 24})
 
 @app.command()
-def authorize(application_id: int, actor: str = "user"):
-    s = _s(); d = P.authorize_submission(s, application_id, actor); s.commit(); out({"allowed": d.allowed, "reasons": d.reasons})
+def authorize(application_id: int):
+    """Report whether policy would currently allow submission (never submits, never consumes an approval)."""
+    s = _s(); d = P.authorize_submission(s, application_id, "cli"); s.commit(); out({"allowed": d.allowed, "reasons": d.reasons})
 
 @app.command()
 def pause(on: bool = True):
