@@ -76,3 +76,31 @@ def test_retention_keeps_submitted_docs(s):
 
 def test_url_guard_still_blocks_private():
     with pytest.raises(SEC.UnsafeURL): SEC.check_url("https://10.0.0.5/x")
+
+def test_ai_budget_and_metering(s, monkeypatch):
+    from elsewhere import ai as AI
+    class Base(AI.Provider):
+        name = "anthropic"
+        def complete(self, system, user, max_tokens=0): return "ok " * 40
+    m = AI.Metered(Base(), "test")
+    monkeypatch.setenv("AI_DAILY_BUDGET_USD", "0.0001")
+    monkeypatch.delenv("AI_PRICE_IN_PER_M", raising=False)
+    with pytest.raises(AI.BudgetExceeded): m.complete("s", "u")                              # budget set but prices unknown: refuse paid calls
+    monkeypatch.setenv("AI_PRICE_IN_PER_M", "1000"); monkeypatch.setenv("AI_PRICE_OUT_PER_M", "1000")
+    assert m.complete("sys", "x" * 400)
+    from elsewhere.db import session
+    with session() as s2: u = s2.query(M.AiUsage).one(); assert u.cost_usd and u.cost_usd > 0 and u.tokens_in > 0
+    with pytest.raises(AI.BudgetExceeded): m.complete("sys", "again")                          # spent > budget -> blocked before the call
+
+def test_local_model_is_free_and_unpriced_ok(s, monkeypatch):
+    from elsewhere import ai as AI
+    class Loc(AI.Provider):
+        name = "ollama"
+        def complete(self, *a, **k): return "fine"
+    monkeypatch.setenv("AI_DAILY_BUDGET_USD", "0.0001"); AI.Metered(Loc()).complete("s", "u")
+    from elsewhere.db import session
+    with session() as s2: assert s2.query(M.AiUsage).one().cost_usd == 0.0
+
+def test_costs_endpoint_reports_honestly(s, client, monkeypatch):
+    monkeypatch.delenv("AI_PRICE_IN_PER_M", raising=False)
+    r = client.get("/api/costs").json(); assert r["ai"]["calls"] == 0 and r["ai"]["prices_configured"] is False and r["infrastructure"]["monthly_usd"] is None

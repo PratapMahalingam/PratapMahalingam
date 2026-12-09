@@ -234,3 +234,28 @@ class Wipe(BaseModel): confirm: str
 def wipe(b: Wipe):
     if b.confirm != "DELETE MY DATA": raise HTTPException(400, 'send {"confirm": "DELETE MY DATA"}')
     with session() as s: n = DR.delete_candidate_data(s); s.commit(); return {"deleted": n}
+
+@app.get("/api/costs")
+def costs():
+    import os, pathlib
+    from . import ai as AI
+    from .db import database_url
+    with session() as s:
+        toks, usd = AI.spent_today(s)
+        total_tok = s.scalar(select(func.coalesce(func.sum(M.AiUsage.tokens_in + M.AiUsage.tokens_out), 0))); calls = s.scalar(select(func.count()).select_from(M.AiUsage))
+        unpriced = s.scalar(select(func.count()).select_from(M.AiUsage).where(M.AiUsage.cost_usd.is_(None)))
+        runs = s.scalar(select(func.count()).select_from(M.AuditLog).where(M.AuditLog.action == "outcome_recorded"))
+        sched = s.scalar(select(func.count()).select_from(M.ScheduledRun))
+    url = database_url(); dbsz = os.path.getsize(url[10:]) if url.startswith("sqlite:///") and os.path.exists(url[10:]) else None
+    data = pathlib.Path("data"); ds = sum(f.stat().st_size for f in data.rglob("*") if f.is_file()) if data.exists() else 0
+    return {"ai": {"provider": os.environ.get("AI_PROVIDER", "none"), "calls": calls, "tokens_total": total_tok, "tokens_today": toks, "usd_today": usd, "calls_without_price": unpriced,
+                   "daily_budget_usd": os.environ.get("AI_DAILY_BUDGET_USD"), "prices_configured": AI._prices() is not None,
+                   "note": "token counts are length-based estimates; USD uses ONLY prices you set in AI_PRICE_IN_PER_M / AI_PRICE_OUT_PER_M"},
+            "browser": {"application_runs_recorded": runs, "scheduled_runs": sched}, "storage": {"database_bytes": dbsz, "data_dir_bytes": ds},
+            "infrastructure": {"monthly_usd": float(os.environ["INFRA_MONTHLY_USD"]) if os.environ.get("INFRA_MONTHLY_USD") else None, "note": "user-supplied; local hosting is not assumed to be free of electricity/hardware cost"}}
+
+class Chat(BaseModel): message: str
+@app.post("/api/assistant")
+def assistant_chat(b: Chat):
+    from . import assistant as AS
+    with session() as s: r = AS.handle(s, S.seed_candidate(s), b.message); s.commit(); return r

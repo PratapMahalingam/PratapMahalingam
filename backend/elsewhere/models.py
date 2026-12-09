@@ -193,3 +193,40 @@ class Credential(Base):
     secret_enc: Mapped[str] = mapped_column(Text)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
     __table_args__ = (UniqueConstraint("host", "username"),)
+
+class ScheduledRun(Base):
+    """Durable run ledger: one row per (slot). A crashed 'running' row is recovered, never silently re-executed twice."""
+    __tablename__ = "scheduled_runs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    slot: Mapped[str] = mapped_column(String(40), unique=True)      # e.g. 2026-12-09T08:00
+    status: Mapped[str] = mapped_column(String(20), default="running")   # running | done | failed | recovered
+    started_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+    finished_at: Mapped[dt.datetime | None] = mapped_column(DateTime)
+    summary: Mapped[dict] = mapped_column(JSON, default=dict)
+
+class EmailMessage(Base):
+    __tablename__ = "email_messages"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    message_id: Mapped[str] = mapped_column(String(300), unique=True)
+    in_reply_to: Mapped[str | None] = mapped_column(String(300))
+    thread_key: Mapped[str | None] = mapped_column(String(300))
+    sender: Mapped[str] = mapped_column(String(300))
+    subject: Mapped[str] = mapped_column(Text)
+    body: Mapped[str] = mapped_column(Text)
+    received_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+    application_id: Mapped[int | None] = mapped_column(ForeignKey("applications.id"))
+    category: Mapped[str] = mapped_column(String(30), default="other")
+    match_basis: Mapped[str | None] = mapped_column(String(40))
+    confident: Mapped[bool] = mapped_column(Boolean, default=False)
+    draft_reply: Mapped[str | None] = mapped_column(Text)     # drafts are never sent automatically
+
+class AiUsage(Base):
+    __tablename__ = "ai_usage"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+    provider: Mapped[str] = mapped_column(String(30))
+    purpose: Mapped[str] = mapped_column(String(60), default="")
+    tokens_in: Mapped[int] = mapped_column(Integer, default=0)
+    tokens_out: Mapped[int] = mapped_column(Integer, default=0)
+    estimated: Mapped[bool] = mapped_column(Boolean, default=True)   # True when token counts are length-based estimates
+    cost_usd: Mapped[float | None] = mapped_column(Float)            # None = no price configured (never guessed)

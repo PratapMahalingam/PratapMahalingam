@@ -120,3 +120,9 @@ def test_verify_tier_cannot_be_submitted(s):
     b = _mk(s, "Great team.", key="q2", title="Graduate Analyst B", co="Delta"); S.derive_company_policy(s, b.company); S.run_matching(s, cand)
     ap = S.create_application(s, cand, b); S.approve(s, ap.id)
     assert not P.authorize_submission(s, ap.id, "user").allowed
+
+
+def test_empty_listing_does_not_expire_jobs(s):
+    c = S.add_company(s, "Stripe", "greenhouse", "stripe"); S.scan_company(s, c, fetch=lambda u: load("greenhouse_stripe.json")); s.commit()
+    r = S.scan_company(s, c, fetch=lambda u: {"jobs": []})
+    assert not r["ok"] and "nothing expired" in r["error"] and s.query(M.Job).filter_by(status="expired").count() == 0 and c.adapter_healthy is False

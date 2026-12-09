@@ -61,5 +61,11 @@ def answer_screening_question(job_id: int, question: str) -> dict:
     from .api import answer, Q
     return answer(job_id, Q(question=question))
 
+@mcp.tool()
+def ask_assistant(message: str) -> dict:
+    """Natural-language front end over the same real tools; never invents data."""
+    from .api import assistant_chat, Chat
+    return assistant_chat(Chat(message=message))
+
 def main(): mcp.run()
 if __name__ == "__main__": main()

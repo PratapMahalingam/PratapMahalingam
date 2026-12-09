@@ -145,6 +145,13 @@ def export_data():
     s = _s(); out(DR.export_all(s))
 
 @app.command()
+def scheduler(once: bool = typer.Option(False, help="run due slots once and exit")):
+    """Run the durable scheduler (state in DB). Configure via the `schedule` setting."""
+    from . import scheduler as SC
+    if once: s = _s(); out(SC.run_cycle(s))
+    else: SC.start_background()
+
+@app.command()
 def serve(port: int = 8000):
     import uvicorn; uvicorn.run("elsewhere.api:app", host="127.0.0.1", port=port)   # loopback only; put a TLS reverse proxy in front for remote access
 

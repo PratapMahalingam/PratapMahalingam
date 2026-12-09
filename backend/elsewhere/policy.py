@@ -6,6 +6,7 @@ from sqlalchemy import select, func
 from . import models as M
 
 SUBMITTED_LIKE = ("submitted", "interviewing", "offer", "rejected", "no_response", "withdrawn", "submission_uncertain", "applying")
+DEFAULT_LIMITS = {"per_company_30d": 3, "interview_pause_days": 60}
 DEFAULT_AUTO = {"enabled": False, "daily_cap": 5, "weekly_cap": 20, "min_score": 60, "require_visa_confirmed": True,
                 "company_blocklist": [], "company_allowlist": [], "country_filter": []}
 
@@ -60,6 +61,13 @@ def authorize_submission(s, application_id: int, actor: str, *, now: dt.datetime
     m = s.scalar(select(M.Match).where(M.Match.candidate_id == a.candidate_id, M.Match.job_id == a.job_id))
     if not m or not m.eligible: deny("job does not pass hard eligibility gates (visa/work authorisation, country, freshness)")
     if a.job.status in ("expired", "duplicate"): deny(f"job is {a.job.status}")
+    lim = get_setting(s, "limits", DEFAULT_LIMITS)
+    same_co = s.scalars(select(M.Application).where(M.Application.candidate_id == a.candidate_id, M.Application.id != a.id, M.Application.state.in_(SUBMITTED_LIKE),
+                        M.Application.updated_at >= now - dt.timedelta(days=30)))
+    same_co = [x for x in same_co if x.job.company_id == a.job.company_id]
+    if len(same_co) >= lim["per_company_30d"]: deny(f"per-company limit reached ({len(same_co)}/{lim['per_company_30d']} in 30 days)")
+    for x in same_co:   # pause while interviewing/offer at this company
+        if x.state in ("interviewing", "offer") and now - x.updated_at < dt.timedelta(days=lim["interview_pause_days"]): deny(f"paused: already {x.state} at this company")
     if actor in ("scheduler", "autonomous"):
         cfg = get_setting(s, "auto_apply", DEFAULT_AUTO)
         if a.mode != "autonomous" or not cfg["enabled"]: deny("autonomous mode not explicitly enabled")

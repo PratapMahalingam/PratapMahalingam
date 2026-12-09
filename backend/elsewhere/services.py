@@ -31,6 +31,8 @@ def scan_company(s, c: M.Company, fetch: Callable = http_fetch) -> dict:
     try:
         known = {k.split(":", 2)[2] for k in s.scalars(select(M.Job.canonical_key).where(M.Job.company_id == c.id, M.Job.status != "expired"))}
         raws = ad.fetch(c.board_id, fetch, known)
+        if not raws and known and not getattr(ad, "partial_listing", False):
+            raise RuntimeError(f"empty listing but {len(known)} known open vacancies: treated as a failed scan, nothing expired")
     except Exception as e:  # noqa
         c.last_scan_error = f"{type(e).__name__}: {e}"[:500]; c.adapter_healthy = False; return {"ok": False, "error": c.last_scan_error}
     seen, new, changed = set(), 0, 0
