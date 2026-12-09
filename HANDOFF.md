@@ -41,3 +41,13 @@ Key finding: on 14.3k stored jobs from 89 boards, **0 pass every hard gate**; 17
 - Browser/extension/UI tests need `ELSEWHERE_CHROMIUM_PATH` and free ports 3000 and 8000.
 - `data/`, `.env`, CVs and screenshots are gitignored. Never commit them.
 - Tests must not create `robots.txt` etc. in the repo; fixtures clean up.
+
+## RuFlo (workspace tooling, added 2026-12-09)
+
+RuFlo 3.85.1 (`ruflo` npm wrapper over `@claude-flow/cli` 3.85.1) is installed project-locally (`package.json`, pinned) with config in `.claude/`, `.claude-flow/`, `.mcp.json` and `CLAUDE.md`. It does not touch Elsewhere's code or `data/`; `CLAUDE.md` puts the Elsewhere approval rules ahead of RuFlo's generated text. Guards: `backend/tests/test_ruflo_config.py`.
+
+- Run RuFlo commands with `RUFLO_FUNNEL=0` (telemetry off; also set in settings and `.mcp.json`).
+- Semantic search needs the MiniLM model from HuggingFace. In this sandbox that needs hosts `huggingface.co` and `us.aws.cdn.hf.co` allowed, and Node's fetch needs `NODE_USE_ENV_PROXY=1`. Without the model RuFlo silently falls back to hash vectors that are NOT semantic (it prints a warning). Model cache: `~/.cache/ruflo/models`.
+- Do not run the web e2e test while another process holds port 3000 or 8000 (it skips, which reads as a pass in `-q` output; check for `s` in the dots).
+- `@claude-flow/embeddings` is alpha-only on npm and was deliberately not installed.
+- Not integrated: Gmail (no Gmail connector exists in this session), federation, Anthropic managed cloud agents, daemon auto-start, ruflo mods/marketplace plugins.
