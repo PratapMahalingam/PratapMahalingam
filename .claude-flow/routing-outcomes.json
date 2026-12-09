@@ -1,0 +1,55 @@
+{
+  "outcomes": [
+    {
+      "task": "research how an ATS exposes public job postings and API endpoints",
+      "agent": "researcher",
+      "success": true,
+      "quality": 0.95,
+      "keywords": [
+        "research",
+        "ats",
+        "exposes",
+        "public",
+        "job",
+        "postings",
+        "api",
+        "endpoints"
+      ],
+      "timestamp": "2026-12-09T04:23:03.847Z"
+    },
+    {
+      "task": "research how an ATS exposes public job postings and API endpoints",
+      "agent": "researcher",
+      "success": true,
+      "quality": 0.95,
+      "keywords": [
+        "research",
+        "ats",
+        "exposes",
+        "public",
+        "job",
+        "postings",
+        "api",
+        "endpoints"
+      ],
+      "timestamp": "2026-12-09T04:23:04.846Z"
+    },
+    {
+      "task": "research how an ATS exposes public job postings and API endpoints",
+      "agent": "researcher",
+      "success": true,
+      "quality": 0.95,
+      "keywords": [
+        "research",
+        "ats",
+        "exposes",
+        "public",
+        "job",
+        "postings",
+        "api",
+        "endpoints"
+      ],
+      "timestamp": "2026-12-09T04:23:05.836Z"
+    }
+  ]
+}

@@ -12,3 +12,20 @@ screenshots/
 *.pdf
 *.docx
 .pytest_cache/
+
+# Ruflo local secrets and runtime data
+.env.local
+.env.*.local
+.claude-flow/data/
+.claude-flow/logs/
+.claude-flow/sessions/
+
+# RuFlo runtime state (memory DBs, swarm state)
+.swarm/
+.claude-flow/*.db
+.claude-flow/neural/
+.claude-flow/metrics/
+
+# RuFlo backups and local caches
+.claude/settings.json.bak-*
+.claude/settings.local.json

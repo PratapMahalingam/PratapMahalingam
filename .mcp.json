@@ -1,0 +1,25 @@
+{
+  "mcpServers": {
+    "claude-flow": {
+      "command": "node",
+      "args": [
+        "node_modules/ruflo/bin/ruflo.js",
+        "mcp",
+        "start"
+      ],
+      "env": {
+        "npm_config_update_notifier": "false",
+        "CLAUDE_FLOW_MODE": "v3",
+        "CLAUDE_FLOW_HOOKS_ENABLED": "true",
+        "CLAUDE_FLOW_TOPOLOGY": "hierarchical",
+        "CLAUDE_FLOW_MAX_AGENTS": "4",
+        "CLAUDE_FLOW_MEMORY_BACKEND": "hybrid",
+        "RUFLO_FUNNEL": "0",
+        "RUFLO_NO_SKILLS_SH": "1",
+        "RUFLO_NO_PROVENANCE_CHECK": "1",
+        "CLAUDE_FLOW_MCP_TOOLS": "memory,embeddings,hooks,task,session,swarm,workflow,agent_spawn,agent_execute,agent_status,agent_list,agent_terminate"
+      },
+      "autoStart": false
+    }
+  }
+}
