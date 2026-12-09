@@ -1,7 +1,9 @@
 from .greenhouse import GreenhouseAdapter
 from .lever import LeverAdapter
 from .ashby import AshbyAdapter
-ADAPTERS = {a.ats: a() for a in (GreenhouseAdapter, LeverAdapter, AshbyAdapter)}
+from .smartrecruiters import SmartRecruitersAdapter
+from .workable import WorkableAdapter
+ADAPTERS = {a.ats: a() for a in (GreenhouseAdapter, LeverAdapter, AshbyAdapter, SmartRecruitersAdapter, WorkableAdapter)}
 
 # Every ATS named in the spec. Anything not in ADAPTERS is NOT implemented.
 ALL_ATS = ["workday","greenhouse","lever","ashby","rippling","icims","bamboohr","workable","jazzhr","jobvite","breezyhr",

@@ -38,11 +38,17 @@ def match():
     s = _s(); c = S.seed_candidate(s); r = S.run_matching(s, c); s.commit(); out(r)
 
 @app.command()
-def jobs(eligible: bool = True, limit: int = 20):
+def diagnose():
+    """Why are so few jobs eligible? Gate-by-gate funnel for the current data."""
+    s = _s(); out(S.diagnose(s, S.seed_candidate(s)))
+
+@app.command()
+def jobs(eligible: bool = True, limit: int = 20, tier: str = typer.Option(None, help="eligible | verify_visa | relocation_only | unconfirmed")):
     """List matched jobs with their visa evidence."""
     s = _s(); c = S.seed_candidate(s); rows = []
-    q = select(M.Match).where(M.Match.candidate_id == c.id, M.Match.eligible == eligible).order_by(M.Match.score.desc().nullslast()).limit(limit)
-    for m in s.scalars(q):
+    q = select(M.Match).where(M.Match.candidate_id == c.id, M.Match.eligible == eligible).order_by(M.Match.score.desc().nullslast())
+    cands = [m for m in s.scalars(q.limit(5000 if tier else limit)) if not tier or m.detail.get("tier") == tier][:limit] if tier else s.scalars(q.limit(limit))
+    for m in cands:
         j = s.get(M.Job, m.job_id)
         rows.append({"job_id": j.id, "company": j.company.name, "title": j.title, "country": j.country, "posted": j.posted_at, "score": m.score,
                      "visa": j.visa.visa_class, "relocation": j.visa.relocation_class, "evidence": j.visa.evidence[:1], "url": j.job_url,
@@ -116,9 +122,31 @@ def cv_answer(job_id: int, question: str):
     from . import documents as D
     s = _s(); c = S.seed_candidate(s); out(D.answer_for_job(s, c, s.get(M.Job, job_id), question))
 
+user_app = typer.Typer(help="Users and API tokens"); app.add_typer(user_app, name="user")
+
+@user_app.command("create")
+def user_create(email: str, password: str = typer.Option(..., prompt=True, hide_input=True, confirmation_prompt=True), role: str = "owner"):
+    from . import auth as AU
+    s = _s(); u = AU.create_user(s, email, password, role); s.commit(); out({"user_id": u.id, "role": u.role})
+
+@user_app.command("token")
+def user_token(email: str, name: str, kind: str = "cli", scopes: str = "read,write"):
+    """Create a scoped API token (printed once). MCP/extension tokens can never have the approve scope."""
+    from . import auth as AU
+    s = _s(); u = s.scalar(select(M.User).where(M.User.email == email.lower())); tok = AU.create_token(s, u, name, kind, scopes.split(",")); s.commit(); out({"token": tok})
+
+@user_app.command("verify-audit")
+def verify_audit():
+    s = _s(); ok, bad = P.verify_audit_chain(s); out({"chain_ok": ok, "first_bad_entry": bad})
+
+@app.command("export")
+def export_data():
+    from . import datarights as DR
+    s = _s(); out(DR.export_all(s))
+
 @app.command()
 def serve(port: int = 8000):
-    import uvicorn; uvicorn.run("elsewhere.api:app", host="127.0.0.1", port=port)
+    import uvicorn; uvicorn.run("elsewhere.api:app", host="127.0.0.1", port=port)   # loopback only; put a TLS reverse proxy in front for remote access
 
 @app.command()
 def mcp():

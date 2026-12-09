@@ -40,6 +40,7 @@ class Job(Base):
     country: Mapped[str | None] = mapped_column(String(80))
     remote: Mapped[bool | None] = mapped_column(Boolean)
     employment_type: Mapped[str | None] = mapped_column(String(60))
+    experience_level: Mapped[str | None] = mapped_column(String(40))
     description: Mapped[str] = mapped_column(Text, default="")
     salary_text: Mapped[str | None] = mapped_column(String(200))
     posted_at: Mapped[dt.datetime | None] = mapped_column(DateTime)
@@ -119,6 +120,8 @@ class AuditLog(Base):
     actor: Mapped[str] = mapped_column(String(60))
     action: Mapped[str] = mapped_column(String(80))
     detail: Mapped[dict] = mapped_column(JSON, default=dict)
+    prev_hash: Mapped[str | None] = mapped_column(String(64))
+    hash: Mapped[str | None] = mapped_column(String(64))
 
 class CandidateProfile(Base):
     """Structured profile parsed from the user's CV. `data` holds evidence items; raw CV text never leaves the DB."""
@@ -147,3 +150,46 @@ class GeneratedDocument(Base):
     llm_used: Mapped[bool] = mapped_column(Boolean, default=False)
     status: Mapped[str] = mapped_column(String(20), default="draft")   # draft | approved | submitted
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(200), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(300))
+    role: Mapped[str] = mapped_column(String(20), default="owner")      # owner | readonly
+    failed_logins: Mapped[int] = mapped_column(Integer, default=0)
+    locked_until: Mapped[dt.datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+
+class UserSession(Base):
+    __tablename__ = "user_sessions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)   # only the SHA-256 of the token is stored
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+    last_seen: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+    user_agent: Mapped[str | None] = mapped_column(String(300))
+    revoked: Mapped[bool] = mapped_column(Boolean, default=False)
+
+class ApiToken(Base):
+    __tablename__ = "api_tokens"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    name: Mapped[str] = mapped_column(String(100))
+    kind: Mapped[str] = mapped_column(String(10))            # cli | mcp | extension
+    scopes: Mapped[list] = mapped_column(JSON, default=list) # read | write | approve
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+    last_used: Mapped[dt.datetime | None] = mapped_column(DateTime)
+    revoked: Mapped[bool] = mapped_column(Boolean, default=False)
+
+class Credential(Base):
+    """Employer-portal logins, encrypted at rest (Fernet) and bound to an exact host."""
+    __tablename__ = "credentials"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    label: Mapped[str] = mapped_column(String(120))
+    host: Mapped[str] = mapped_column(String(200))
+    username: Mapped[str] = mapped_column(String(200))
+    secret_enc: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+    __table_args__ = (UniqueConstraint("host", "username"),)

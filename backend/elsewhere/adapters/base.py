@@ -17,6 +17,8 @@ class RawJob:
     country: str | None = None
     salary_text: str | None = None
     extra: dict = field(default_factory=dict)
+    experience_level: str | None = None   # structured level when the ATS provides one
+    unchanged: bool = False                # incremental scan: already stored, details not re-fetched
 
 @dataclass
 class Capabilities:
@@ -33,6 +35,9 @@ class Adapter:
     def list_url(self, board: str) -> str: raise NotImplementedError
     def parse(self, payload, board: str) -> list[RawJob]: raise NotImplementedError
     def detect(self, url: str) -> str | None: raise NotImplementedError
+    def fetch(self, board: str, get, known: set[str], max_age_days: int = 14) -> list[RawJob]:
+        """Default: one list call. Adapters needing pagination/detail calls override this. `get(url)` returns parsed JSON."""
+        return self.parse(get(self.list_url(board)), board)
 
 def html_to_text(s: str | None) -> str:
     if not s: return ""

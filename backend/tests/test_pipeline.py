@@ -51,7 +51,9 @@ def test_gates(s):
     S.run_matching(s, cand)
     m = {j.canonical_key[-1]: s.query(M.Match).filter_by(job_id=j.id).one() for j in (ok, reloc_only, india, old, intern, senior, nosp)}
     assert m["a"].eligible and m["a"].score
-    for k in "bcdefg": assert not m[k].eligible and m[k].score is None, k
+    for k in "bcdefg": assert not m[k].eligible, k
+    for k in "cdefg": assert m[k].score is None, k
+    assert m["b"].detail["tier"] == "relocation_only" and m["b"].score is not None     # shown for review, never eligible
     assert "relocation alone" in " ".join(m["b"].detail["gate_failures"])
 
 def _app(s, **kw):
@@ -98,3 +100,23 @@ def test_no_entry_signal_fails(s):
     S.run_matching(s, cand)
     m = s.query(M.Match).filter_by(job_id=j.id).one()
     assert not m.eligible and any("early-career" in f for f in m.detail["gate_failures"])
+
+def test_company_level_policy_and_tiers(s):
+    cand = S.seed_candidate(s)
+    a = _mk(s, "We offer visa sponsorship.", key="p1", title="Graduate Analyst A", co="Gamma")
+    b = _mk(s, "Great team, join us.", key="p2", title="Graduate Analyst B", co="Gamma")
+    S.derive_company_policy(s, b.company); S.run_matching(s, cand)
+    assert b.visa.visa_class == "employer_generally_sponsors_role_unconfirmed"
+    assert b.visa.evidence[-1]["source_url"] == a.job_url and "1 of 2 postings" in b.visa.evidence[-1]["quote"]
+    mb = s.query(M.Match).filter_by(job_id=b.id).one(); ma = s.query(M.Match).filter_by(job_id=a.id).one()
+    assert ma.eligible and ma.detail["tier"] == "eligible"
+    assert not mb.eligible and mb.detail["tier"] == "verify_visa" and mb.score is not None     # shown for verification, never auto-eligible
+    assert any("NOT confirmed" in r for r in mb.detail["reasons_to_avoid"])
+    d = S.diagnose(s, cand); assert d["tiers"]["verify_visa"] == 1 and d["tiers"]["eligible"] == 1
+
+def test_verify_tier_cannot_be_submitted(s):
+    from elsewhere import policy as P
+    cand = S.seed_candidate(s); _mk(s, "We offer visa sponsorship.", key="q1", title="Graduate Analyst A", co="Delta")
+    b = _mk(s, "Great team.", key="q2", title="Graduate Analyst B", co="Delta"); S.derive_company_policy(s, b.company); S.run_matching(s, cand)
+    ap = S.create_application(s, cand, b); S.approve(s, ap.id)
+    assert not P.authorize_submission(s, ap.id, "user").allowed

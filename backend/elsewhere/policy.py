@@ -23,7 +23,25 @@ def set_setting(s, key, value):
     if r: r.value = value
     else: s.add(M.Settings(key=key, value=value))
 
-def audit(s, actor, action, **detail): s.add(M.AuditLog(actor=actor, action=action, detail=detail))
+def audit(s, actor, action, **detail):
+    """Append-only, hash-chained (tamper-evident) audit entry; secrets are redacted before storage."""
+    import hashlib, json
+    from .security import redact
+    detail = redact(detail); s.flush()
+    prev = s.scalar(select(M.AuditLog.hash).order_by(M.AuditLog.id.desc()).limit(1))
+    e = M.AuditLog(actor=actor, action=action, detail=detail, prev_hash=prev); e.at = M.now()
+    e.hash = hashlib.sha256((str(prev) + actor + action + json.dumps(detail, sort_keys=True, default=str) + e.at.isoformat()).encode()).hexdigest()
+    s.add(e)
+
+def verify_audit_chain(s) -> tuple[bool, int | None]:
+    import hashlib, json
+    prev = None
+    for e in s.scalars(select(M.AuditLog).order_by(M.AuditLog.id)):
+        if e.hash is None: continue                      # entries written before chaining existed
+        exp = hashlib.sha256((str(prev) + e.actor + e.action + json.dumps(e.detail, sort_keys=True, default=str) + e.at.isoformat()).encode()).hexdigest()
+        if e.prev_hash != prev or e.hash != exp: return False, e.id
+        prev = e.hash
+    return True, None
 
 def authorize_submission(s, application_id: int, actor: str, *, now: dt.datetime | None = None) -> Decision:
     now = now or M.now()

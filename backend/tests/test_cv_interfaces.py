@@ -2,9 +2,8 @@ from fastapi.testclient import TestClient
 from tests.cv_fixture import SYNTHETIC_CV
 from tests.test_pipeline import _mk
 
-def test_api_cv_flow(s, monkeypatch):
-    from elsewhere.api import app
-    c = TestClient(app); j = _mk(s, "SQL and Python. Visa sponsorship is available.", key="api1"); s.commit()
+def test_api_cv_flow(s, client):
+    c = client; j = _mk(s, "SQL and Python. Visa sponsorship is available.", key="api1"); s.commit()
     assert c.post(f"/api/jobs/{j.id}/tailor", json={}).status_code == 409                       # no profile yet
     assert c.post("/api/cv?filename=cv.exe", content=b"x").status_code == 400
     r = c.post("/api/cv?filename=cv.txt", content=SYNTHETIC_CV.encode()); assert r.status_code == 200 and r.json()["confirmed"] is False

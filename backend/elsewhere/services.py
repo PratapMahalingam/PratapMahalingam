@@ -1,5 +1,6 @@
 from __future__ import annotations
 import hashlib, re, time, httpx
+from collections import Counter
 from typing import Callable
 from sqlalchemy import select
 from . import models as M, visa as V, matching
@@ -28,18 +29,22 @@ def scan_company(s, c: M.Company, fetch: Callable = http_fetch) -> dict:
     """Fetch the public board, upsert jobs by canonical key, expire vanished ones. `verified` only after success."""
     ad = ADAPTERS[c.ats]
     try:
-        payload = fetch(ad.list_url(c.board_id))
-        raws = ad.parse(payload, c.board_id)
+        known = {k.split(":", 2)[2] for k in s.scalars(select(M.Job.canonical_key).where(M.Job.company_id == c.id, M.Job.status != "expired"))}
+        raws = ad.fetch(c.board_id, fetch, known)
     except Exception as e:  # noqa
         c.last_scan_error = f"{type(e).__name__}: {e}"[:500]; c.adapter_healthy = False; return {"ok": False, "error": c.last_scan_error}
     seen, new, changed = set(), 0, 0
     for r in raws:
         key = f"{c.ats}:{c.board_id}:{r.external_id}"; seen.add(key)
+        if r.unchanged:
+            j = s.scalar(select(M.Job).where(M.Job.canonical_key == key))
+            if j: j.last_seen = M.now()
+            continue
         h = chash(r); j = s.scalar(select(M.Job).where(M.Job.canonical_key == key))
         fp = fingerprint(c.name, r.title, r.country, r.location)
         if j is None:
             j = M.Job(company_id=c.id, canonical_key=key, fingerprint=fp, content_hash=h, title=r.title, location=r.location, country=r.country,
-                      remote=r.remote, employment_type=r.employment_type, description=r.description, salary_text=r.salary_text,
+                      remote=r.remote, employment_type=r.employment_type, experience_level=r.experience_level, description=r.description, salary_text=r.salary_text,
                       posted_at=r.posted_at, job_url=r.job_url, apply_url=r.apply_url)
             s.add(j); new += 1
             if s.scalar(select(M.Job.id).where(M.Job.fingerprint == fp, M.Job.canonical_key != key)): j.status = "duplicate"
@@ -52,8 +57,10 @@ def scan_company(s, c: M.Company, fetch: Callable = http_fetch) -> dict:
         s.flush()
         if new or changed or j.visa is None: assess_job(s, j)
     gone = 0
-    for j in s.scalars(select(M.Job).where(M.Job.company_id == c.id, M.Job.status != "expired")):
+    partial = getattr(ad, "partial_listing", False)
+    for j in ([] if partial else s.scalars(select(M.Job).where(M.Job.company_id == c.id, M.Job.status != "expired"))):
         if j.canonical_key not in seen: j.status = "expired"; gone += 1
+    derive_company_policy(s, c)
     c.last_successful_scan = M.now(); c.last_scan_error = None; c.adapter_healthy = True; c.verified = True
     c.active_vacancy_count = len(seen)
     return {"ok": True, "jobs": len(seen), "new": new, "changed": changed, "expired": gone}
@@ -65,6 +72,37 @@ def assess_job(s, j: M.Job) -> M.VisaAssessment:
     va.evidence = [e.__dict__ for e in r.evidence]; va.verified_at = M.now()
     if va.id is None: s.add(va)
     j.visa = va; return va
+
+def derive_company_policy(s, c: M.Company) -> None:
+    """If some postings at this employer state sponsorship, other silent postings are 'employer generally sponsors, role unconfirmed'
+    (never 'confirmed'). The evidence quote and source URL come from a real posting."""
+    jobs = [j for j in s.scalars(select(M.Job).where(M.Job.company_id == c.id, M.Job.status != "expired")) if j.visa]
+    pos = [j for j in jobs if j.visa.visa_class == V.SPONSORSHIP_CONFIRMED]
+    if not pos: c.visa_policy_note = None; return
+    sample = pos[0]; q = next((e["quote"] for e in sample.visa.evidence if e["kind"] == "sponsorship_positive"), "")
+    c.visa_policy_note = f"{len(pos)} of {len(jobs)} postings at this employer state sponsorship, e.g. \"{q}\" ({sample.job_url})"
+    for j in jobs:
+        if j.visa.visa_class == V.UNKNOWN:
+            j.visa.visa_class = V.GENERAL_UNCONFIRMED; j.visa.confidence = 0.4
+            j.visa.evidence = list(j.visa.evidence) + [{"quote": c.visa_policy_note, "kind": "company_level_note", "source_url": sample.job_url, "confidence": 0.4}]
+            j.visa.verified_at = M.now()
+
+def diagnose(s, cand: M.Candidate) -> dict:
+    """Explain the match funnel: how many jobs each gate removes, and how many each gate blocks ALONE."""
+    codes = {"country": "Located in excluded", "title": "Unpaid/internship", "freshness": "Posted", "date": "Posting date unknown", "immigration": ("Immigration gate", "No confirmed visa", "International-remote wording"),
+             "seniority": "Seniority mismatch", "entry_signal": "No early-career signal", "experience": "Requires ~"}
+    def code(f):
+        for k, v in codes.items():
+            if f.startswith(v): return k
+        return "other"
+    tot = 0; anyfail = Counter(); sole = Counter(); tiers = Counter(); passed = 0
+    for m in s.scalars(select(M.Match).where(M.Match.candidate_id == cand.id)):
+        tot += 1; fs = {code(f) for f in (m.detail.get("gate_failures") or [])}
+        tiers[m.detail.get("tier", "eligible" if m.eligible else "ineligible")] += 1
+        for f in fs: anyfail[f] += 1
+        if len(fs) == 1: sole[next(iter(fs))] += 1
+        if not fs: passed += 1
+    return {"evaluated": tot, "tiers": dict(tiers), "failed_gate_any": dict(anyfail.most_common()), "blocked_only_by": dict(sole.most_common())}
 
 PROFILE_SEED = {
     "name": "Pratap Mahalingam",
@@ -83,7 +121,7 @@ def run_matching(s, cand: M.Candidate) -> dict:
     n_ok = n_all = 0
     for j in s.scalars(select(M.Job).where(M.Job.status == "discovered")):
         if j.visa is None: continue
-        res = matching.evaluate({"title": j.title, "description": j.description, "country": j.country, "remote": j.remote, "posted_at": j.posted_at},
+        res = matching.evaluate({"title": j.title, "description": j.description, "country": j.country, "remote": j.remote, "posted_at": j.posted_at, "experience_level": j.experience_level},
                                 {"visa_class": j.visa.visa_class, "relocation_class": j.visa.relocation_class},
                                 {"preferences": cand.preferences, "evidence": cand.evidence, "cv_imported": cand.cv_imported})
         m = s.scalar(select(M.Match).where(M.Match.candidate_id == cand.id, M.Match.job_id == j.id)) or M.Match(candidate_id=cand.id, job_id=j.id, eligible=False)

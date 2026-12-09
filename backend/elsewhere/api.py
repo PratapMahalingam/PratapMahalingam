@@ -1,13 +1,36 @@
 from __future__ import annotations
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Depends, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sqlalchemy import select, func
 from . import models as M, services as S, policy as P
 from .db import init_db, session
 
-app = FastAPI(title="Elsewhere AI", version="0.1.0")
-app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"], allow_methods=["*"], allow_headers=["*"])
+from . import auth as AU, vault as VT, datarights as DR
+ORIGINS = ["http://localhost:3000", "http://127.0.0.1:3000"]
+PUBLIC = {"/api/health", "/api/auth/login", "/api/auth/setup"}
+COOKIE = "els_session"
+
+def authenticate(request: Request):
+    """Central gate: every route except PUBLIC needs a valid session cookie or Bearer token with the scope the route needs."""
+    path = request.url.path
+    if path in PUBLIC or not path.startswith("/api"): return
+    auth = request.headers.get("authorization", ""); cookie = request.cookies.get(COOKIE)
+    raw = auth[7:] if auth.lower().startswith("bearer ") else cookie
+    with session() as s:
+        p = AU.resolve(s, raw); s.commit()
+        if p is None: raise HTTPException(401, "authentication required")
+        safe = request.method in ("GET", "HEAD", "OPTIONS")
+        need = "approve" if path.endswith("/approve") else "read" if safe else "write"
+        if need not in p.scopes: raise HTTPException(403, f"missing scope: {need}")
+        if not safe and raw is cookie and cookie and not auth:        # CSRF: cookie-authenticated writes need a custom header + trusted origin
+            if request.headers.get("x-requested-with") != "elsewhere": raise HTTPException(403, "missing CSRF header")
+            o = request.headers.get("origin")
+            if o and o not in ORIGINS and not o.startswith("http://testserver"): raise HTTPException(403, "origin not allowed")
+        request.state.principal = (p.user.id, p.kind)
+
+app = FastAPI(title="Elsewhere AI", version="0.1.0", dependencies=[Depends(authenticate)])
+app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 init_db()
 
 def job_dict(j: M.Job, m: M.Match | None = None):
@@ -15,7 +38,7 @@ def job_dict(j: M.Job, m: M.Match | None = None):
     return {"id": j.id, "company": j.company.name, "title": j.title, "location": j.location, "country": j.country, "remote": j.remote,
             "posted_at": j.posted_at, "salary": j.salary_text, "url": j.job_url, "apply_url": j.apply_url, "status": j.status,
             "visa": {"class": v.visa_class, "relocation": v.relocation_class, "evidence": v.evidence, "confidence": v.confidence, "verified_at": v.verified_at} if v else None,
-            "match": {"eligible": m.eligible, "score": m.score, **{k: m.detail.get(k) for k in ("gate_failures", "matching_qualifications", "reasons_to_apply", "reasons_to_avoid", "application_difficulty", "components")}} if m else None}
+            "match": {"eligible": m.eligible, "score": m.score, **{k: m.detail.get(k) for k in ("tier", "gate_failures", "matching_qualifications", "reasons_to_apply", "reasons_to_avoid", "application_difficulty", "components")}} if m else None}
 
 @app.get("/api/health")
 def health(): return {"ok": True}
@@ -31,15 +54,20 @@ def overview():
                 "emergency_stop": P.get_setting(s, "emergency_stop", False), "cv_imported": (S.seed_candidate(s)).cv_imported}
 
 @app.get("/api/jobs")
-def jobs(eligible: bool | None = True, limit: int = 50, q: str | None = None, visa: str | None = None):
+def jobs(eligible: bool | None = True, limit: int = 50, q: str | None = None, visa: str | None = None, tier: str | None = None):
     with session() as s:
         c = S.seed_candidate(s)
         stmt = select(M.Job, M.Match).join(M.Match, (M.Match.job_id == M.Job.id) & (M.Match.candidate_id == c.id), isouter=eligible is None)
         if eligible is not None: stmt = stmt.where(M.Match.eligible == eligible)
         if q: stmt = stmt.where(M.Job.title.ilike(f"%{q}%"))
         if visa: stmt = stmt.join(M.VisaAssessment, M.VisaAssessment.job_id == M.Job.id).where(M.VisaAssessment.visa_class == visa)
-        rows = s.execute(stmt.order_by(M.Match.score.desc().nullslast()).limit(limit)).all()
+        rows = s.execute(stmt.order_by(M.Match.score.desc().nullslast()).limit(5000 if tier else limit)).all()
+        if tier: rows = [(j, m) for j, m in rows if m and m.detail.get("tier") == tier][:limit]
         return [job_dict(j, m) for j, m in rows]
+
+@app.get("/api/diagnose")
+def diagnose():
+    with session() as s: return S.diagnose(s, S.seed_candidate(s))
 
 @app.get("/api/companies")
 def companies():
@@ -62,8 +90,9 @@ def applications():
                 for a in s.scalars(select(M.Application).order_by(M.Application.id.desc()))]
 
 @app.post("/api/applications/{aid}/approve")
-def approve(aid: int):
-    with session() as s: a = S.approve(s, aid, "user"); s.commit(); return {"id": a.id, "state": a.state}
+def approve(aid: int, request: Request):
+    uid, kind = request.state.principal
+    with session() as s: a = S.approve(s, aid, f"user:{uid}:{kind}"); s.commit(); return {"id": a.id, "state": a.state}
 
 @app.post("/api/applications/{aid}/authorize")
 def authorize(aid: int):
@@ -136,3 +165,72 @@ def answer(job_id: int, b: Q):
         if not j: raise HTTPException(404, "job not found")
         try: return D.answer_for_job(s, S.seed_candidate(s), j, b.question)
         except PermissionError as e: raise HTTPException(409, str(e))
+
+# ---- auth, vault, data rights ----
+class Creds(BaseModel): email: str; password: str
+@app.post("/api/auth/setup")
+def setup(b: Creds, response: Response):
+    with session() as s:
+        if s.scalar(select(func.count()).select_from(M.User)): raise HTTPException(403, "already set up")
+        try: AU.create_user(s, b.email, b.password, "owner")
+        except ValueError as e: raise HTTPException(400, str(e))
+        s.commit()
+    return login(b, response, Request({"type": "http", "headers": []}))
+
+@app.post("/api/auth/login")
+def login(b: Creds, response: Response, request: Request):
+    with session() as s:
+        tok = AU.login(s, b.email, b.password, request.headers.get("user-agent")); s.commit()
+    if not tok: raise HTTPException(401, "invalid credentials or account temporarily locked")
+    response.set_cookie(COOKIE, tok, httponly=True, samesite="strict", secure=False, max_age=7 * 86400, path="/")   # set secure=True behind TLS
+    return {"ok": True}
+
+@app.post("/api/auth/logout")
+def logout(request: Request, response: Response):
+    with session() as s: AU.logout(s, request.cookies.get(COOKIE) or ""); s.commit()
+    response.delete_cookie(COOKIE); return {"ok": True}
+
+@app.get("/api/auth/me")
+def me(request: Request):
+    uid, kind = request.state.principal
+    with session() as s: u = s.get(M.User, uid); return {"email": u.email, "role": u.role, "via": kind}
+
+@app.post("/api/auth/sign-out-everywhere")
+def signout_all(request: Request):
+    with session() as s: AU.sign_out_everywhere(s, request.state.principal[0]); s.commit(); return {"ok": True}
+
+class NewToken(BaseModel): name: str; kind: str; scopes: list[str]
+@app.post("/api/tokens")
+def new_token(b: NewToken, request: Request):
+    uid, kind = request.state.principal
+    if kind != "session": raise HTTPException(403, "tokens can only be created from an interactive session")
+    with session() as s:
+        try: raw = AU.create_token(s, s.get(M.User, uid), b.name, b.kind, b.scopes)
+        except ValueError as e: raise HTTPException(400, str(e))
+        s.commit(); return {"token": raw, "note": "shown once; store it securely"}
+
+class Cred(BaseModel): label: str; host: str; username: str; password: str
+@app.post("/api/credentials")
+def add_cred(b: Cred):
+    with session() as s:
+        try: c = VT.store(s, b.label, b.host, b.username, b.password)
+        except RuntimeError as e: raise HTTPException(503, str(e))
+        s.commit(); return {"id": c.id, "host": c.host}   # the secret is never returned
+
+@app.get("/api/credentials")
+def list_creds():
+    with session() as s: return VT.list_metadata(s)
+
+@app.delete("/api/credentials/{cid}")
+def del_cred(cid: int):
+    with session() as s: VT.delete(s, cid); s.commit(); return {"ok": True}
+
+@app.get("/api/export")
+def export(): 
+    with session() as s: return DR.export_all(s)
+
+class Wipe(BaseModel): confirm: str
+@app.post("/api/data/delete")
+def wipe(b: Wipe):
+    if b.confirm != "DELETE MY DATA": raise HTTPException(400, 'send {"confirm": "DELETE MY DATA"}')
+    with session() as s: n = DR.delete_candidate_data(s); s.commit(); return {"deleted": n}

@@ -49,7 +49,9 @@ def evaluate(job: dict, visa: dict, cand: dict, prefs: dict | None = None, now: 
     elif p["require_visa_evidence"]:
         fails.append("No confirmed visa/work-permit support or established work eligibility" +
                      (" (relocation alone does not imply visa sponsorship)" if rclass == V.RELOC_CONFIRMED else ""))
-    senior = any(s in title for s in p["senior_terms"]); entry = any(s in title for s in p["entry_terms"]) or bool(re.search(r"new grad|recent graduate|early[- ]career|entry[- ]level|graduate (?:program|scheme|role)", desc.lower()))
+    if job.get("experience_level") in ("mid_senior_level", "director", "executive"): fails.append(f"Employer-declared experience level: {job['experience_level']}")
+    if job.get("experience_level") in ("mid_senior_level", "director", "executive"): fails.append(f"Employer-declared experience level: {job['experience_level']}")
+    senior = any(s in title for s in p["senior_terms"]); entry = job.get("experience_level") in ("entry_level", "associate") or any(s in title for s in p["entry_terms"]) or bool(re.search(r"new grad|recent graduate|early[- ]career|entry[- ]level|graduate (?:program|scheme|role)", desc.lower()))
     if senior and not entry: fails.append("Seniority mismatch for an early-career candidate")
     m = re.findall(r"(\d+)\s*\+?\s*(?:-\s*\d+\s*)?years", desc.lower())
     req_years = max((int(x) for x in m), default=0)
@@ -57,7 +59,9 @@ def evaluate(job: dict, visa: dict, cand: dict, prefs: dict | None = None, now: 
         fails.append("No early-career signal (title/description/years); not assumed to be entry-level")
     if req_years >= 5: fails.append(f"Requires ~{req_years}+ years of experience")
     elif req_years >= 3: warns.append(f"Mentions {req_years}+ years of experience")
-    if fails: return {"eligible": False, "score": None, "gate_failures": fails, "warnings": warns}
+    immig_soft = [f for f in fails if f.startswith("No confirmed visa/work-permit")]
+    hard = [f for f in fails if f not in immig_soft]
+    if hard: return {"eligible": False, "tier": "ineligible", "score": None, "gate_failures": fails, "warnings": warns}
 
     # --- scoring (only for jobs that passed) ---
     evidence_text = " ".join(e["text"] for e in cand.get("evidence", [])) + " " + " ".join(p["target_terms"])
@@ -70,7 +74,13 @@ def evaluate(job: dict, visa: dict, cand: dict, prefs: dict | None = None, now: 
     score = round(100 * (0.35 * min(1, sem * 4) + 0.25 * min(1, kw * 3) + 0.15 * level + 0.1 * fresh + 0.15 * vis), 1)
     reasons_apply = [f"Immigration evidence: {vclass}"] + ([f"Matches: {', '.join(matched)}"] if matched else []) + (["Early-career title/description"] if entry else [])
     reasons_avoid = warns + ([] if matched else ["No target terms found in title/description"]) + ([] if cand.get("cv_imported") else ["Candidate evidence is user-stated only; CV not imported"])
-    return {"eligible": score >= p["min_score"], "score": score, "gate_failures": [] if score >= p["min_score"] else [f"Score {score} below threshold {p['min_score']}"],
+    if immig_soft:   # passes every gate except missing visa evidence: surfaced for human verification, never auto-eligible
+        tier = "relocation_only" if rclass == V.RELOC_CONFIRMED else "verify_visa" if vclass == V.GENERAL_UNCONFIRMED else "unconfirmed"
+        reasons_avoid = ["Visa sponsorship NOT confirmed for this role: verify with the employer before applying"] + reasons_avoid
+        return {"eligible": False, "tier": tier, "score": score, "gate_failures": immig_soft, "matching_qualifications": matched, "missing_mandatory": [],
+                "missing_preferred": [x for x in p["target_terms"] if x not in matched][:5], "components": {"semantic": round(sem, 3), "keyword": round(kw, 3), "level": level, "freshness": fresh},
+                "reasons_to_apply": reasons_apply[1:], "reasons_to_avoid": reasons_avoid, "warnings": warns, "application_difficulty": "high" if req_years >= 3 else "medium" if not entry else "low"}
+    return {"eligible": score >= p["min_score"], "tier": "eligible" if score >= p["min_score"] else "ineligible", "score": score, "gate_failures": [] if score >= p["min_score"] else [f"Score {score} below threshold {p['min_score']}"],
             "matching_qualifications": matched, "missing_mandatory": [], "missing_preferred": [p for p in p["target_terms"] if p not in matched][:5],
             "components": {"semantic": round(sem, 3), "keyword": round(kw, 3), "level": level, "freshness": fresh, "visa": vis},
             "reasons_to_apply": reasons_apply, "reasons_to_avoid": reasons_avoid, "warnings": warns,
