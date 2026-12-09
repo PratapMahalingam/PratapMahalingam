@@ -45,3 +45,9 @@ def test_import_api_needs_auth(s, client):
     from fastapi.testclient import TestClient
     assert TestClient(client.app).post("/api/import-url", json={"url": "https://x.test"}).status_code == 401
     assert client.post("/api/import-url", json={"url": "https://www.linkedin.com/jobs/view/9", "page": {"title": "Graduate Analyst", "company": "Acme", "description": "d"}}).json()["ok"]
+
+def test_page_supplied_location_infers_country(s):
+    from elsewhere import models as M
+    cand = S.seed_candidate(s)
+    r = IM.import_url(s, cand, "https://www.linkedin.com/jobs/view/777", {"title": "Graduate Analyst", "company": "Acme", "description": "x", "location": "Berlin, Germany"})
+    assert s.get(M.Job, r["job_id"]).country == "Germany"

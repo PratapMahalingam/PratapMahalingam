@@ -6,7 +6,7 @@ from urllib.parse import urlparse
 from sqlalchemy import select
 from . import models as M, services as S, jsonld
 from .adapters import detect_ats, ADAPTERS
-from .adapters.base import RawJob
+from .adapters.base import RawJob, guess_country
 
 RESTRICTED = ("linkedin.com", "indeed.com", "glassdoor.com", "wellfound.com", "dice.com", "hiring.cafe", "ziprecruiter.com", "monster.com")
 
@@ -35,7 +35,7 @@ def import_url(s, cand, url: str, page: dict | None = None, fetch=S.http_fetch, 
             except Exception as e: notes.append(f"JSON-LD fetch not possible: {type(e).__name__}: {e}")
         if raws: raw = raws[0]
         elif page and page.get("title"):
-            raw = RawJob(external_id=hashlib.sha1(url.encode()).hexdigest()[:16], title=page["title"], location=page.get("location"), description=page.get("description") or "", job_url=url, apply_url=None)
+            raw = RawJob(external_id=hashlib.sha1(url.encode()).hexdigest()[:16], title=page["title"], location=page.get("location"), country=guess_country(page.get("location")), description=page.get("description") or "", job_url=url, apply_url=None)
         else: return {"ok": False, "source": src, "notes": notes + ["no vacancy data: supply title/description from the page (browser extension) for manual import"]}
         name = page.get("company") if page and page.get("company") else (raw.extra.get("hiringOrganization") or urlparse(url).hostname)
         c = S.add_company(s, name, "custom", hashlib.sha1((urlparse(url).hostname or "x").encode()).hexdigest()[:12], domain=urlparse(url).hostname, method="manual-import"); c.verified = False

@@ -1,9 +1,17 @@
-# ATS coverage (honest; "tested" = backed by a passing automated test in this repo)
-| ATS | Discovery | Autofill | Submission | Evidence |
+# ATS coverage (updated 2026-12-09)
+
+"Tested" means a passing automated test on a captured real response (trimmed, in `backend/tests/fixtures/`). URL detection alone is **not** counted as support.
+
+| ATS | Discovery | Form autofill | Submission | Evidence / notes |
 |---|---|---|---|---|
-| Greenhouse | **Tested** (parser vs. real captured response + live scan of 32 boards) | Not implemented | Not implemented | `tests/test_pipeline.py` |
-| Lever | **Tested** (parser vs. real captured response + live scan of 8 boards) | Not implemented | Not implemented | same |
-| Ashby | **Tested** (parser vs. real captured response + live scan of 13 boards) | Not implemented | Not implemented | same |
-| Generic synthetic form (local) | n/a | **Tested** | **Tested on synthetic form only** | `tests/test_browser_agent.py` |
-| Workday, Rippling, iCIMS, BambooHR, Workable, JazzHR, Jobvite, BreezyHR, Oracle, SmartRecruiters, Paylocity, UKG, ADP, Dover, Gem, Zoho, BrassRing, CareerPlug, Dayforce, Hireology, Join, Phenom, Pinpoint, Polymer, Recruitee, SuccessFactors, Teamtailor, Personio, custom | **Not implemented** | Not implemented | Not implemented | - |
-No adapter is "fully supported". No live submission to any real employer has been performed or tested. Real-employer autofill/submission is untested.
+| Greenhouse | Tested (47 live boards scanned) | Not implemented for real sites | Not implemented | test_pipeline.py |
+| Lever | Tested (14 boards) | same | same | test_pipeline.py |
+| Ashby | Tested (18 boards) | same | same | test_pipeline.py |
+| SmartRecruiters | Tested (9 boards; paginated, 14-day cutoff, detail only for new ids) | same | same | test_adapters_more.py |
+| Workable | Tested (widget API; 1 board, 9 jobs) | same | same | test_adapters_more.py |
+| Employer sites with JSON-LD JobPosting | Import by URL, tested on local pages | n/a | n/a | test_importer.py |
+| Local synthetic form | n/a | Tested | Tested on the synthetic form only | test_browser_agent.py |
+| Workday, Oracle Recruiting, SAP SuccessFactors, iCIMS, BambooHR, Personio, Recruitee | **Not implemented** (extension/URL detection only) | Not implemented | Not implemented | Blocked: per-tenant hosts outside the network allowlist |
+| Rippling, JazzHR, Jobvite, Breezy, Paylocity, UKG, ADP, Dover, Gem, Zoho, BrassRing, CareerPlug, Dayforce, Hireology, Join, Phenom, Pinpoint, Polymer, Teamtailor, others | Not implemented | Not implemented | Not implemented | Not started |
+
+No live submission to any real employer has been performed. Real-employer autofill is untested and needs the owner's explicit authorisation.

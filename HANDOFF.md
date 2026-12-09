@@ -1,10 +1,43 @@
-# Handoff: next steps in order
-1. Fetch and read Tsenta public docs (help.tsenta.com, /auto-apply, /ai-disclosure, /mcp) with the web-fetch agent; rewrite FEATURE_PARITY.md from them. Do NOT call `mcp__Tsenta__*` tools.
-2. CV import (PDF/DOCX via pypdf/python-docx) into `Candidate.evidence`; mark evidence verified; then tailoring with diff view and an answer bank (never guess legal answers).
-3. Network: this env was switched to `elsewhere-ai-job-discovery` (allows greenhouse/lever/ashby APIs only). Add hosts via update_environment as needed.
-4. Add Alembic, API auth + localhost-only binding check, credential vault, export/delete.
-5. Scheduler (APScheduler) calling `policy.authorize_submission`; Redis/Celery queue; per-host rate limits.
-6. More adapters (SmartRecruiters, Workable, Recruitee have public JSON APIs) each with a real-response fixture; then Workday.
-7. Widen registry beyond tech; add non-India visa-friendly regions; tune classifier on a labelled sample.
-8. Extension (MV3), job-board URL import (manual only), email OAuth, PWA, cost dashboard, AI provider abstraction.
-Run: see README. Env: `DATABASE_URL=sqlite:///data/elsewhere.db`; browser tests need `ELSEWHERE_CHROMIUM_PATH`.
+# HANDOFF.md (updated 2026-12-09)
+
+Branch: `claude/elsewhere-ai-tsenta-alternative-cjjq6b` (no PR opened). Tests: 106 passing, see TEST_RESULTS.md.
+
+## What I need from the owner (essential inputs; everything else proceeds without asking)
+
+1. **The real CV** (PDF/DOCX/TXT). None exists in the repo or container. Import it: `elsewhere cv import <file>` (or the CV & Profile page), review the extraction, then `elsewhere cv confirm`. Until then tailoring refuses to run (by design).
+2. **True work-authorisation facts per country** (CV & Profile page or `elsewhere cv work-auth`). Never guessed.
+3. **Network decision.** The sandbox environment `elsewhere-ai-job-discovery` allows only boards-api.greenhouse.io, api.lever.co, api.ashbyhq.com, api.smartrecruiters.com, apply.workable.com. To go further, choose one: (a) unrestricted network for this environment; (b) add specific hosts (Workday/Oracle/iCIMS/BambooHR/Personio tenants are per-company hosts, so (a) is realistic for those; gov.uk for the UK sponsor register).
+4. **Explicit authorisation, per employer, before any live submission or real-form dry run.** Nothing has ever been submitted to a real employer. CAPTCHAs/OTP/MFA are never bypassed; the agent stops and asks you.
+
+## Run it
+
+```bash
+uv venv .venv --python 3.13 && uv pip install -e backend --python .venv/bin/python
+export DATABASE_URL=sqlite:///data/elsewhere.db ELSEWHERE_SECRET_KEY=$(python -c "import secrets;print(secrets.token_urlsafe(32))")
+elsewhere init && elsewhere user create <email>       # owner account
+elsewhere seed-registry && elsewhere scan && elsewhere match && elsewhere diagnose
+elsewhere serve                                        # API on 127.0.0.1:8000
+cd web && npm ci && npm run build && npm start         # UI on :3000, proxies /api to 127.0.0.1:8000 (BACKEND_URL is read at BUILD time)
+```
+
+Extension: Chrome, load unpacked `extension/`, paste the backend URL and a token from `elsewhere user token <email> ext --kind extension`.
+
+## State of the work
+
+See ROADMAP.md (milestones), PARITY_MATRIX.md (vs Tsenta's public docs), DEFINITION_OF_DONE.md, ATS_COVERAGE.md, SECURITY.md, IMPLEMENTATION_STATUS.md.
+
+Key finding: on 14.3k stored jobs from 89 boards, **0 pass every hard gate**; 17 are in human-verification tiers (verify_visa 9, relocation_only 8). Causes and counts are in TEST_RESULTS.md. The fix is corpus breadth (international/graduate-hiring employers, which need network access) not looser gates.
+
+## Continuation order
+
+1. Items 1 and 2 above, then rerun `elsewhere match` and use the Match Feed.
+2. After the network decision: Workday adapter first (capture a real response as a fixture, then parser, then tests), then Oracle, SuccessFactors, iCIMS, BambooHR, Personio, Recruitee. A URL pattern is not an adapter.
+3. Real-employer dry run (fill, screenshot, stop before submit) on one site you name.
+4. Gmail/Outlook OAuth ingest (code path `inbox.ingest_rfc822` already exists and is tested).
+5. Country inference for the ~3.2k jobs with unknown country; importer should infer country from location text.
+
+## Gotchas
+
+- Browser/extension/UI tests need `ELSEWHERE_CHROMIUM_PATH` and free ports 3000 and 8000.
+- `data/`, `.env`, CVs and screenshots are gitignored. Never commit them.
+- Tests must not create `robots.txt` etc. in the repo; fixtures clean up.

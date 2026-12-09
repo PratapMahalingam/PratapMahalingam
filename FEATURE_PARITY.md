@@ -1,3 +1,5 @@
+> **Superseded by PARITY_MATRIX.md** (built from Tsenta's public docs). Kept only for history.
+
 # Feature parity
 **Caveat:** Tsenta's public pages (help.tsenta.com, tsenta.com/*) were **not fetched or reviewed** in this session, so this table tracks the requirements in the project brief, not a verified Tsenta feature list. A review of the public docs is a TODO (see HANDOFF.md).
 | Capability (from brief) | State |

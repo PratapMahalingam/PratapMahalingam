@@ -1,0 +1,33 @@
+# ROADMAP.md
+
+Status key: **Done** = implemented and covered by a passing test listed in TEST_RESULTS.md. **Partial** = works but with a stated gap. **Blocked** = needs a user decision, credential or network permission. **Not started**.
+
+## Milestones (order from the project mandate)
+
+| # | Milestone | Status | Evidence / gap |
+|---|---|---|---|
+| 1 | Tsenta research and parity matrix | Done | PARITY_MATRIX.md (from Tsenta's public help pages only; no private APIs) |
+| 2 | CV import and profile | Done on synthetic CV | test_cv_tailor.py; the real CV has not been supplied |
+| 3 | Tailoring, cover letter, screening answers | Done (deterministic); LLM path untested live | fabrication guard tested; no live AI call made |
+| 4 | ATS expansion | Partial | Discovery adapters: Greenhouse, Lever, Ashby, SmartRecruiters, Workable. Workday, Oracle, SuccessFactors, iCIMS, BambooHR, Personio, Recruitee: **Blocked** (per-tenant hosts outside the network allowlist; detection only, which is NOT counted as support) |
+| 5 | Browser fallback | Partial | State machine tested on a local synthetic form only. Multi-page/login/conditional fields and any real employer: **Blocked** pending network access and explicit approval |
+| 6 | International discovery; zero-eligible investigation | Partial | Diagnosis done; corpus broadened; still 0 eligible (see TEST_RESULTS.md). More boards and official sponsor registers need host access |
+| 7 | Auth, vault, sessions, audit before real submission | Done | test_security.py. Keychain, TLS and OAuth untested |
+| 8 | Tracking, scheduling, inbox, extension, assistant, PWA, costs | Done locally | test_scheduler/inbox/assistant/extension/web_e2e. No Gmail/Outlook connector; no push notifications |
+| 9 | Test on real employer sites without submitting | **Blocked** | Sandbox network allowlist excludes employer hosts; needs the user's decision |
+| 10 | Push to GitHub, no secrets | Ongoing | branch `claude/elsewhere-ai-tsenta-alternative-cjjq6b` |
+
+## Next, in order
+
+1. Real CV from the user; confirm profile; set true work authorisation per country.
+2. User decision on network access (see HANDOFF.md) to unblock steps 4, 5, 6 and 9.
+3. Per-tenant adapters (Workday first; it is the largest source of enterprise graduate roles).
+4. Real-employer dry runs (fill, screenshot, never submit) with explicit per-site approval.
+5. Gmail/Outlook OAuth ingest; calendar; improved country inference; installable PWA push.
+
+## Not planned (deliberate)
+
+- Bypassing CAPTCHA, OTP/MFA or employer access controls.
+- Scraping LinkedIn, Indeed, Glassdoor and similar boards (their pages are read only from the user's own browser via the extension).
+- An "aggressive" tailoring mode that could invent claims.
+- Using Tsenta's backend or private APIs.
