@@ -12,3 +12,5 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;bord
 a{color:var(--acc)}
 button{font:inherit;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}button.danger{border-color:var(--bad);color:var(--bad)}
 @media (max-width:600px){main{padding:16px 12px}th:nth-child(n+4),td:nth-child(n+4){display:none}}
+label{display:block;margin:8px 0}input[type=text],input[type=email],input[type=password],input:not([type]),input[type=number]{display:block;width:100%;padding:8px;margin-top:4px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);font:inherit}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
