@@ -30,7 +30,7 @@ def authenticate(request: Request):
         request.state.principal = (p.user.id, p.kind)
 
 app = FastAPI(title="Elsewhere AI", version="0.1.0", dependencies=[Depends(authenticate)])
-app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_origin_regex=r"chrome-extension://[a-p]{32}", allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 init_db()
 
 def job_dict(j: M.Job, m: M.Match | None = None):
@@ -259,3 +259,10 @@ class Chat(BaseModel): message: str
 def assistant_chat(b: Chat):
     from . import assistant as AS
     with session() as s: r = AS.handle(s, S.seed_candidate(s), b.message); s.commit(); return r
+
+class ImportReq(BaseModel): url: str; page: dict | None = None
+@app.post("/api/import-url")
+def import_url(b: ImportReq):
+    from . import importer as IM
+    with session() as s:
+        r = IM.import_url(s, S.seed_candidate(s), b.url, b.page); s.commit(); return r
