@@ -9,7 +9,7 @@ Status key: **Done** = implemented and covered by a passing test listed in TEST_
 | 1 | Tsenta research and parity matrix | Done | PARITY_MATRIX.md (from Tsenta's public help pages only; no private APIs) |
 | 2 | CV import and profile | Done on synthetic CV | test_cv_tailor.py; the real CV has not been supplied |
 | 3 | Tailoring, cover letter, screening answers | Done (deterministic); LLM path untested live | fabrication guard tested; no live AI call made |
-| 4 | ATS expansion | Partial | Discovery adapters: Greenhouse, Lever, Ashby, SmartRecruiters, Workable. Workday, Oracle, SuccessFactors, iCIMS, BambooHR, Personio, Recruitee: **Blocked** (per-tenant hosts outside the network allowlist; detection only, which is NOT counted as support) |
+| 4 | ATS expansion | Partial | Discovery adapters: Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Personio (live-verified, 3 allow-listed tenants). Workday, Oracle, SuccessFactors, iCIMS, BambooHR, Recruitee: **Blocked** (per-tenant hosts outside the network allowlist; detection only, which is NOT counted as support) |
 | 5 | Browser fallback | Partial | State machine tested on a local synthetic form only. Multi-page/login/conditional fields and any real employer: **Blocked** pending network access and explicit approval |
 | 6 | International discovery; zero-eligible investigation | Partial | Diagnosis done; corpus broadened; still 0 eligible (see TEST_RESULTS.md). More boards and official sponsor registers need host access |
 | 7 | Auth, vault, sessions, audit before real submission | Done | test_security.py. Keychain, TLS and OAuth untested |
@@ -36,4 +36,4 @@ Status key: **Done** = implemented and covered by a passing test listed in TEST_
 - Normalise countries to ISO codes; treat missing job country as a hard fail in matching gates.
 - Scope sponsorship evidence to the job's country (e.g. "H-1B in the US" must not confirm a UK role).
 - Seniority gate: "Senior Associate"/"Associate Director" must not pass as entry; "not entry-level" must not match.
-- Adapters: Personio XML feed (official, keyless; needs company-enabled feed), Recruitee (token deadline 10 Feb 2027 per docs; unverified), BambooHR (undocumented endpoint, owner decision needed). All per-tenant hosts remain blocked by the sandbox allowlist.
+- Adapters: Personio DONE; add more tenants by exact host (sandbox allowlist is exact-host only). Recruitee (token deadline 10 Feb 2027 per docs; unverified), BambooHR (undocumented endpoint, owner decision needed). All per-tenant hosts remain blocked by the sandbox allowlist.

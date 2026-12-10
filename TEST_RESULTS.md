@@ -15,7 +15,7 @@ ELSEWHERE_CHROMIUM_PATH=/opt/pw-browsers/chromium python -m pytest -v -p no:warn
 
 ## Result of the last full run (2026-12-09)
 
-**145 passed, 0 failed, 0 skipped** (2026-12-10, two consecutive runs; 133 before the visa hardening tests; 106 was the baseline before approval enforcement. Tests per commit: 23, 31, 31, 48, 66, 94, 104, 105, 106, 113, 113, 133; none removed or renamed. A "117" figure appears nowhere in git history or the docs and could not be reproduced), about 30 s.
+**149 passed, 0 failed, 0 skipped** (2026-12-10; 145 before the Personio adapter; 133 before the visa hardening tests; 106 was the baseline before approval enforcement. Tests per commit: 23, 31, 31, 48, 66, 94, 104, 105, 106, 113, 113, 133; none removed or renamed. A "117" figure appears nowhere in git history or the docs and could not be reproduced), about 30 s.
 
 | File | Tests | What is exercised |
 |---|---|---|

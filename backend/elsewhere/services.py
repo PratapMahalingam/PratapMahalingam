@@ -12,7 +12,8 @@ UA = "ElsewhereAI/0.1 (personal job-search agent; public ATS APIs only)"
 
 def http_fetch(url: str):
     r = httpx.get(url, headers={"User-Agent": UA}, timeout=60, follow_redirects=True)
-    r.raise_for_status(); return r.json()
+    r.raise_for_status()
+    return r.text if "xml" in r.headers.get("content-type", "") else r.json()   # Personio serves XML
 
 def _norm(t): return re.sub(r"[^a-z0-9]+", " ", (t or "").lower()).strip()
 def fingerprint(company: str, title: str, country: str | None, location: str | None) -> str:

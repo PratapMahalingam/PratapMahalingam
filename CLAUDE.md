@@ -14,7 +14,7 @@ a real application ready for final submission; a recruiter email/external messag
 - Never fabricate qualifications, experience, certifications or results. Never guess legal, visa or demographic answers.
 - Do not rebuild the existing ATS adapters, CV vault/profile, visa classifier, matching gates, DB models, audit chain or approval workflow. Extend them with tests.
 - Never read, print or commit `data/`, `.env*`, CVs, tokens, `.swarm/`, `.claude-flow/data`. Never store CVs, passwords, vault keys, email contents or candidate data in RuFlo memory.
-- Regression suite before and after code changes: `cd backend && ELSEWHERE_CHROMIUM_PATH=/opt/pw-browsers/chromium python -m pytest -p no:warnings -q` (baseline: 145 passed, 0 skipped; ports 3000/8000 must be free or the web e2e test skips).
+- Regression suite before and after code changes: `cd backend && ELSEWHERE_CHROMIUM_PATH=/opt/pw-browsers/chromium python -m pytest -p no:warnings -q` (baseline: 149 passed, 0 skipped; ports 3000/8000 must be free or the web e2e test skips).
 - No merge, force-push or push to any other branch without authorisation. Commits keep the `Co-Authored-By` and `Claude-Session` trailers (overrides the RuFlo rule below). Update HANDOFF/ROADMAP/PARITY_MATRIX/SECURITY/TEST_RESULTS/DEFINITION_OF_DONE as work lands.
 - Rollback without RuFlo: `python scripts/rollback_ruflo.py` (non-destructive archive; `--restore` undoes).
 - Memory: write via CLI (`npx ruflo memory store`), read via MCP `memory_search`/`memory_retrieve`; namespace `elsewhere-ai`.

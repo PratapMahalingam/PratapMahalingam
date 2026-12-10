@@ -64,6 +64,12 @@ _HINTS = {"india":"India","bengaluru":"India","bangalore":"India","mumbai":"Indi
  "london":"United Kingdom","united kingdom":"United Kingdom","uk":"United Kingdom","dublin":"Ireland","ireland":"Ireland","singapore":"Singapore","dubai":"United Arab Emirates","abu dhabi":"United Arab Emirates","uae":"United Arab Emirates",
  "berlin":"Germany","germany":"Germany","paris":"France","amsterdam":"Netherlands","toronto":"Canada","canada":"Canada","sydney":"Australia","australia":"Australia","tokyo":"Japan","japan":"Japan","madrid":"Spain","stockholm":"Sweden","zurich":"Switzerland"}
 
+for _k, _v in {"austria":"Austria","vienna":"Austria","belgium":"Belgium","brussels":"Belgium","greece":"Greece","athens":"Greece","portugal":"Portugal","lisbon":"Portugal",
+    "cyprus":"Cyprus","limassol":"Cyprus","barcelona":"Spain","spain":"Spain","poland":"Poland","warsaw":"Poland","switzerland":"Switzerland","zurich":"Switzerland",
+    "italy":"Italy","milan":"Italy","sweden":"Sweden","stockholm":"Sweden","denmark":"Denmark","copenhagen":"Denmark","finland":"Finland","helsinki":"Finland","norway":"Norway","oslo":"Norway",
+    "luxembourg":"Luxembourg","munich":"Germany","frankfurt":"Germany","hamburg":"Germany","cologne":"Germany","lisboa":"Portugal"}.items():
+    _HINTS.setdefault(_k, _v)
+
 def guess_country(location: str | None, code: str | None = None) -> str | None:
     if code and code.upper() in _CC: return _CC[code.upper()]
     if code and len(code) > 3: return code
