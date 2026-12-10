@@ -1017,10 +1017,50 @@
         "policyHash": "sha256:00b63b2f746eb8b9095bbd5e1dbae4ddd74fd92a6740b72f59f4069fbfda4737"
       },
       "hash": "sha256:866bea49d974b94670a27f60d4baa14944a9318dabc7fc48c6a881e425cd0115"
+    },
+    {
+      "payload": {
+        "receiptId": "sha256:be13074f02bb197eccfb1d1cf9048d4ce0165114c1901ce6437a366ab8cf5299",
+        "previousReceiptHash": "sha256:866bea49d974b94670a27f60d4baa14944a9318dabc7fc48c6a881e425cd0115",
+        "sequence": 25,
+        "issuedAt": 1796920131087,
+        "request": {
+          "identity": {
+            "id": "legacy-cli",
+            "type": "legacy"
+          },
+          "action": {
+            "type": "mcp.tool.call",
+            "resource": "hooks_intelligence_verified-ingest",
+            "tool": "hooks_intelligence_verified-ingest",
+            "server": "ruflo",
+            "network": false,
+            "destructive": false
+          },
+          "context": {
+            "metadata": {
+              "inputDigest": "sha256:b72ed13cb525af2592de7b88e763277fa14592edc468666510c59a8cf02dd505"
+            },
+            "now": 1796920131087
+          },
+          "requestId": "64ab3ee1-d0cf-4c2a-904c-23a5f61e17c3"
+        },
+        "decision": {
+          "requestId": "64ab3ee1-d0cf-4c2a-904c-23a5f61e17c3",
+          "outcome": "allowed",
+          "enforcedOutcome": "allowed",
+          "mode": "legacy",
+          "reason": "legacy-default-allow",
+          "matchedRules": [],
+          "obligations": []
+        },
+        "policyHash": "sha256:00b63b2f746eb8b9095bbd5e1dbae4ddd74fd92a6740b72f59f4069fbfda4737"
+      },
+      "hash": "sha256:38a696dd979923325480effc2864a8d400bb281103c805847bc8a27f95147bf4"
     }
   ],
   "migratedAt": 1796789928307,
   "migratedFrom": "pre-ADR-324; capabilities=.swarm/memory.db",
-  "ledgerLength": 25,
-  "ledgerHead": "sha256:866bea49d974b94670a27f60d4baa14944a9318dabc7fc48c6a881e425cd0115"
+  "ledgerLength": 26,
+  "ledgerHead": "sha256:38a696dd979923325480effc2864a8d400bb281103c805847bc8a27f95147bf4"
 }
