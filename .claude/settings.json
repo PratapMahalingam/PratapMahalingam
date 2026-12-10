@@ -158,7 +158,11 @@
     "RUFLO_FUNNEL": "0",
     "RUFLO_NO_SKILLS_SH": "1",
     "RUFLO_NO_PROVENANCE_CHECK": "1",
-    "npm_config_update_notifier": "false"
+    "npm_config_update_notifier": "false",
+    "RUFLO_AI_BUDGET_DIR": ".claude-flow/budget",
+    "RUFLO_AI_MAX_CONCURRENT": "1",
+    "RUFLO_AI_MAX_PER_HOUR": "2",
+    "RUFLO_AI_MAX_PER_DAY": "8"
   },
   "claudeFlow": {
     "version": "3.0.0",

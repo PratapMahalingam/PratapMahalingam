@@ -43,3 +43,16 @@ def test_runtime_state_not_committable():
     gi = (ROOT / ".gitignore").read_text()
     for p in (".swarm/", ".claude-flow/data/", "data/", ".env"):
         assert p in gi, p
+
+
+def test_minimal_mcp_tool_profile_and_runtime_limits():
+    env = M["env"]
+    tools = set(env["CLAUDE_FLOW_MCP_TOOLS"].split(","))
+    assert tools == {"memory_store", "memory_retrieve", "memory_search", "memory_list", "memory_stats", "hooks_route",
+                     "hooks_model-route", "hooks_post-task", "hooks_model-outcome"}
+    risky = ("agent_", "swarm_", "workflow_", "session_", "task_", "agenticow_", "embeddings_", "hooks_worker", "hooks_transfer",
+             "hooks_codemod", "hooks_fast-apply", "memory_import", "memory_export", "memory_delete")
+    assert not [t for t in tools if t.startswith(risky)]
+    assert env["RUFLO_AI_BUDGET_DIR"] == ".claude-flow/budget"
+    assert int(env["RUFLO_AI_MAX_CONCURRENT"]) == 1 and int(env["RUFLO_AI_MAX_PER_HOUR"]) <= 2 and int(env["RUFLO_AI_MAX_PER_DAY"]) <= 8
+    assert ".claude-flow/budget/" in (ROOT / ".gitignore").read_text()

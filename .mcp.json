@@ -17,7 +17,11 @@
         "RUFLO_FUNNEL": "0",
         "RUFLO_NO_SKILLS_SH": "1",
         "RUFLO_NO_PROVENANCE_CHECK": "1",
-        "CLAUDE_FLOW_MCP_TOOLS": "memory,embeddings,hooks,task,session,swarm,workflow,agent_spawn,agent_execute,agent_status,agent_list,agent_terminate"
+        "CLAUDE_FLOW_MCP_TOOLS": "memory_store,memory_retrieve,memory_search,memory_list,memory_stats,hooks_route,hooks_model-route,hooks_post-task,hooks_model-outcome",
+        "RUFLO_AI_BUDGET_DIR": ".claude-flow/budget",
+        "RUFLO_AI_MAX_CONCURRENT": "1",
+        "RUFLO_AI_MAX_PER_HOUR": "2",
+        "RUFLO_AI_MAX_PER_DAY": "8"
       },
       "autoStart": false
     }
