@@ -269,6 +269,12 @@ def wipe(b: Wipe):
     if b.confirm != "DELETE MY DATA": raise HTTPException(400, 'send {"confirm": "DELETE MY DATA"}')
     with session() as s: n = DR.delete_candidate_data(s); s.commit(); return {"deleted": n}
 
+@app.get("/api/insights")
+def insights():
+    from . import insights as IN
+    with session() as s:
+        c = S.seed_candidate(s); return {"funnel": IN.funnel(s, c.id), "skills": IN.skill_gaps(s, c.id)}
+
 @app.get("/api/costs")
 def costs():
     import os, pathlib

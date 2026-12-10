@@ -37,3 +37,10 @@ Status key: **Done** = implemented and covered by a passing test listed in TEST_
 - Scope sponsorship evidence to the job's country (e.g. "H-1B in the US" must not confirm a UK role).
 - Seniority gate: "Senior Associate"/"Associate Director" must not pass as entry; "not entry-level" must not match.
 - Adapters: Personio DONE; add more tenants by exact host (sandbox allowlist is exact-host only). Recruitee (token deadline 10 Feb 2027 per docs; unverified), BambooHR (undocumented endpoint, owner decision needed). All per-tenant hosts remain blocked by the sandbox allowlist.
+
+## Reference projects reviewed (2026-12-10; both MIT, ideas only, no code copied)
+- career-ops-hq/career-ops: Claude-Code workflow; scoring, tailored CV PDFs, tracker, follow-ups, rejection-pattern analysis; never submits.
+- ai-job-search-dev/ai-job-search: Claude-Code skills; scrape, rank, LaTeX CV/cover letter, tracker, Gmail sync, interview prep, upskill analysis.
+- Already in Elsewhere: discovery, scoring gates, CV tailoring, tracker, reply classification, follow-ups, injection guard, browser agent that stops for approval.
+- Added: `/insights` (funnel and response rate, stale postings, skill gaps from a fixed vocabulary; `insights.py`, web page, 4 tests).
+- Not yet built: interview prep packs, offline HTML report export, Notion/Gmail sync (needs connector decisions), posting-liveness re-check beyond expiry.

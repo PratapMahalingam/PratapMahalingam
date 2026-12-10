@@ -63,3 +63,5 @@ RuFlo 3.85.1 (`ruflo` npm wrapper over `@claude-flow/cli` 3.85.1) is installed p
 - Personio adapter shipped (`adapters/personio.py`, board = subdomain, `name.com` for .jobs.personio.com); `http_fetch` now returns text for XML. Allowed tenant hosts: vivid.jobs.personio.de, nfon.jobs.personio.de, matrix42.jobs.personio.com. Each further tenant needs an exact-host allowlist addition (owner approval click).
 - European country hints added to `guess_country`. Suite baseline now 149.
 - Still open: Recruitee (token), BambooHR (undocumented), Workday/Oracle/SuccessFactors/iCIMS (host decisions), reasoner findings 3-5 (see ROADMAP).
+
+- 2026-12-10: added Insights page/API (funnel, skill gaps). Baseline 152. Reference repos reviewed, see ROADMAP.md. Next: interview-prep and report export, remaining adapters after host approvals.

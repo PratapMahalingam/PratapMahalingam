@@ -6,6 +6,6 @@ export const viewport = { themeColor: "#1f5f4a" };
 export default function Root({ children }: { children: React.ReactNode }) {
   return (<html lang="en"><body>
     <nav aria-label="Main"><b>Elsewhere AI</b>
-      {[["/","Overview"],["/jobs","Match Feed"],["/jobs?all=1","All scanned jobs"],["/companies","Company Explorer"],["/applications","Application Tracker"],["/profile","CV & Profile"],["/assistant","Assistant"],["/costs","Costs"]].map(([h,l])=><Link key={h} href={h}>{l}</Link>)}
+      {[["/","Overview"],["/jobs","Match Feed"],["/jobs?all=1","All scanned jobs"],["/companies","Company Explorer"],["/applications","Application Tracker"],["/profile","CV & Profile"],["/assistant","Assistant"],["/insights","Insights"],["/costs","Costs"]].map(([h,l])=><Link key={h} href={h}>{l}</Link>)}
     </nav><main>{children}</main><SW /></body></html>);
 }
