@@ -32,7 +32,7 @@ def evaluate(job: dict, visa: dict, cand: dict, prefs: dict | None = None, now: 
     # --- hard gates ---
     if country and country in p["exclude_countries"] and not (job.get("remote") and vclass == V.INTL_REMOTE):
         fails.append(f"Located in excluded country: {country}")
-    if any(t in title for t in p["exclude_title_terms"]): fails.append("Unpaid/internship/academic-type role excluded by default")
+    if any(re.search(r"\b" + re.escape(t) + r"(?:s|ship|ships)?\b", title) for t in p["exclude_title_terms"]): fails.append("Unpaid/internship/academic-type role excluded by default")
     posted = job.get("posted_at")
     if posted is None:
         if not p["include_older"]: fails.append("Posting date unknown; cannot confirm it is within the freshness window")

@@ -41,9 +41,11 @@ class VisaResult:
 _NEG_SPONSOR = re.compile(r"""(
   (unable|not\ able|cannot|can't|can\ not|won't|will\ not|do(?:es)?\ not|don't|doesn't|not\ (?:going|willing|prepared|in\ a\ position))\ (?:to\ )?(?:\w+\ ){0,3}?(?:sponsor|provide\ (?:visa|work)|offer\ (?:visa|work)|support\ (?:visa|work))
  |no\ (?:visa\s+|work\s+(?:visa|permit)\s+)?sponsorship
- |sponsorship\ (?:is\ |are\ )?(?:not|un)\ ?(?:available|provided|offered)
+ |sponsorship\ (?:is\ |are\ )?(?:not|un)\ ?(?:available|provided|offered|possible)
+ |(?:permit|visa|authori[sz]ation)s?\ (?:assistance\ |support\ |sponsorship\ )?(?:is\ |are\ )?(?:not|un)\ ?(?:available|provided|offered|possible)
+ |not\ (?:currently\ |able\ to\ )?sponsor(?:ing|s)?\b
  |not\ (?:eligible|available)\ for\ (?:visa\ )?sponsorship
- |(?:without|not\ requir\w+|no\ need\ for)\ (?:visa\ |employer\ )?sponsorship
+ |(?:without|not\ requir\w+|no\ need\ for)\ (?:visa\ |employer\ )?sponsor(?:ship|ing)
  |not\ (?:offer|provide)\w*\ (?:visa|immigration)
 )""", re.I | re.X)
 _AUTH_REQ = re.compile(r"""(
@@ -63,7 +65,7 @@ _POS_SPONSOR = re.compile(r"""(
  |sponsor(?:ing|s)?\ (?:your\ |a\ |the\ |an\ )?(?:work\ )?(?:visa|permit|h-?1b|skilled\ worker)
  |visa\ sponsorship\ (?:for\ )?(?:eligible|qualified|successful)
  |(?:skilled\ worker|h-?1b|blue\ card|employment\ pass|tier\ 2)\ (?:visa\ )?sponsorship
- |immigration\ (?:support|assistance|services)
+ |immigration\ (?:support|assistance)
 )""", re.I | re.X)
 _PERMIT = re.compile(r"work\s+permit|work\s+visa|employment\s+visa|work\s+authori[sz]ation\s+(?:support|assistance)", re.I)
 _PERMIT_HELP = re.compile(r"assist|support|help|sponsor|arrange|process|facilitat", re.I)
@@ -120,7 +122,8 @@ def classify(description: str, source_url: str, company_visa_note: str | None = 
         visa, conf = SPONSORSHIP_UNAVAILABLE, 0.9; add(neg, "sponsorship_negative", 0.9)
     elif pos:
         visa, conf = SPONSORSHIP_CONFIRMED, 0.85; add(pos, "sponsorship_positive", 0.85)
-        if auth: add(auth, "authorisation_mention_also_present", 0.4); conf = 0.7
+        if auth:  # sponsorship offered but existing authorisation also demanded: not a clean confirmation
+            visa, conf = CONFLICT, 0.3; add(auth, "authorisation_mention_also_present", 0.4)
     elif permit:
         visa, conf = WORK_PERMIT_CONFIRMED, 0.75; add(permit, "work_permit_assistance", 0.75)
     elif auth:

@@ -55,6 +55,6 @@ RuFlo 3.85.1 (`ruflo` npm wrapper over `@claude-flow/cli` 3.85.1) is installed p
 ### RuFlo operating notes (2026-12-10)
 - Memory has two stores (CLI `.swarm/memory.db`, MCP `.swarm/agentdb-memory.db`); CLI writes mirror to MCP, not the reverse. Write via CLI, read via MCP. Refresh with `python scripts/seed_ruflo_memory.py` (non-sensitive only). Semantic embeddings need the HuggingFace hosts and `NODE_USE_ENV_PROXY=1`, else a hash fallback is used.
 - Only 9 MCP tools are advertised (see SECURITY.md); widen via `CLAUDE_FLOW_MCP_TOOLS` plus a test update.
-- Approval model: see SECURITY.md. Suite baseline 133; kill any stale `next-server` on :3000 first.
+- Approval model: see SECURITY.md. Suite baseline 145 (e2e fixture now kills the whole next-server process group).
 - Rollback: `python scripts/rollback_ruflo.py [--dry-run|--restore DIR]`.
 - Next: validate the 5 agents on genuine tasks (researcher: Recruitee/Personio/BambooHR docs; reasoner: visa/matching critique; verifier: evidence-substring test; email-manager: synthetic drafts; executor: adapter), then the ROADMAP.md items.

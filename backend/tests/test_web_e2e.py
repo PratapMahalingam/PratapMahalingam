@@ -18,10 +18,11 @@ def stack(tmp_path_factory):
         try: httpx.get(f"http://127.0.0.1:{port}", timeout=1); pytest.skip(f"port {port} busy")
         except httpx.HTTPError: pass
     api = subprocess.Popen([sys.executable, "-m", "uvicorn", "elsewhere.api:app", "--port", str(bp), "--log-level", "error"], env={**os.environ, "DATABASE_URL": f"sqlite:///{d}/e.db"}, cwd=d.parent)
-    web = subprocess.Popen(["npx", "next", "start", "-p", str(wp)], cwd=WEB, env={**os.environ, "BACKEND_URL": f"http://127.0.0.1:{bp}"}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    web = subprocess.Popen(["npx", "next", "start", "-p", str(wp)], cwd=WEB, env={**os.environ, "BACKEND_URL": f"http://127.0.0.1:{bp}"}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     wait(f"http://127.0.0.1:{bp}/api/health"); wait(f"http://127.0.0.1:{wp}/login")
     yield f"http://127.0.0.1:{wp}", f"http://127.0.0.1:{bp}", d
-    for p in (web, api): p.terminate()
+    import signal
+    os.killpg(web.pid, signal.SIGTERM); api.terminate()      # kill the whole npx->next-server group, else :3000 stays busy and the next run skips
     for p in (web, api): p.wait(10)
 
 def test_full_ui_flow(stack, tmp_path):

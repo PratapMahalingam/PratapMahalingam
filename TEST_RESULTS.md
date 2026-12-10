@@ -15,7 +15,7 @@ ELSEWHERE_CHROMIUM_PATH=/opt/pw-browsers/chromium python -m pytest -v -p no:warn
 
 ## Result of the last full run (2026-12-09)
 
-**133 passed, 0 failed, 0 skipped** (2026-12-10; 106 was the baseline before approval enforcement. Tests per commit: 23, 31, 31, 48, 66, 94, 104, 105, 106, 113, 113, 133; none removed or renamed. A "117" figure appears nowhere in git history or the docs and could not be reproduced), about 30 s.
+**145 passed, 0 failed, 0 skipped** (2026-12-10, two consecutive runs; 133 before the visa hardening tests; 106 was the baseline before approval enforcement. Tests per commit: 23, 31, 31, 48, 66, 94, 104, 105, 106, 113, 113, 133; none removed or renamed. A "117" figure appears nowhere in git history or the docs and could not be reproduced), about 30 s.
 
 | File | Tests | What is exercised |
 |---|---|---|
@@ -169,3 +169,6 @@ tests/test_web_e2e.py::test_full_ui_flow PASSED                          [100%]
 
 ## RuFlo benchmark (n=1, indicative only)
 Task: recall 4 project facts. RuFlo memory agent: 26,504 tokens, 10 tool calls, 11.0 s, 4/4 current. Control (read repo files, no memory): 103,073 tokens, 4 calls, 11.4 s, partly stale (docs were stale). One run with different agents is not a valid saving claim. The tool-schema reduction (about 79k to 3.7k tokens) is reported separately and is not claimed as a saving.
+
+## Visa/matching hardening (2026-12-10, found by the elsewhere-reasoner agent, fixed by elsewhere-executor, re-verified by the lead)
+Reviewer risks were inferred from reading code; 6 of 12 new tests in `tests/test_visa_hardening.py` failed before the fix, which confirmed them. Fixed (all stricter): sponsorship plus a right-to-work requirement is now CONFLICT, not SPONSORSHIP_CONFIRMED; "not available/possible/currently sponsoring/without sponsoring" are negative; "immigration services" no longer counts as sponsorship; "International ..." titles are no longer excluded as internships. Open (not fixed): country normalisation / missing-country gate bypass, evidence not scoped to the job's country, "Senior Associate" seniority bypass, "not entry-level" and "in business for 25 years" description heuristics.

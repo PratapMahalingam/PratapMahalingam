@@ -31,3 +31,9 @@ Status key: **Done** = implemented and covered by a passing test listed in TEST_
 - Scraping LinkedIn, Indeed, Glassdoor and similar boards (their pages are read only from the user's own browser via the extension).
 - An "aggressive" tailoring mode that could invent claims.
 - Using Tsenta's backend or private APIs.
+
+## Next hardening items (from reasoner review, 2026-12-10)
+- Normalise countries to ISO codes; treat missing job country as a hard fail in matching gates.
+- Scope sponsorship evidence to the job's country (e.g. "H-1B in the US" must not confirm a UK role).
+- Seniority gate: "Senior Associate"/"Associate Director" must not pass as entry; "not entry-level" must not match.
+- Adapters: Personio XML feed (official, keyless; needs company-enabled feed), Recruitee (token deadline 10 Feb 2027 per docs; unverified), BambooHR (undocumented endpoint, owner decision needed). All per-tenant hosts remain blocked by the sandbox allowlist.
