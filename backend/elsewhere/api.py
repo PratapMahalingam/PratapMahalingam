@@ -191,6 +191,15 @@ def tailor(job_id: int, b: Tailor):
         except ValueError as e: raise HTTPException(400, str(e))
         s.commit(); return {"document_ids": r["document_ids"], "resume": r["resume"]["markdown"], "changes": r["resume"]["changes"], "diff": r["diff"], "cover_letter": r["cover_letter"]["markdown"], "llm_used": r["resume"]["llm_used"]}
 
+@app.get("/api/jobs/{job_id}/interview-prep")
+def interview_prep(job_id: int):
+    from . import interview as IV
+    with session() as s:
+        j = s.get(M.Job, job_id)
+        if not j: raise HTTPException(404, "job not found")
+        try: return IV.prep_pack(s, S.seed_candidate(s), j)
+        except ValueError as e: raise HTTPException(409, str(e))
+
 class Q(BaseModel): question: str
 @app.post("/api/jobs/{job_id}/answer")
 def answer(job_id: int, b: Q):

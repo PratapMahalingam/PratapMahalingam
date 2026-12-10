@@ -13,6 +13,6 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<{ a
       <p><span className="tag">{j.visa?.class}</span><span className="tag">{j.visa?.relocation}</span>{j.match?.score != null && <span className="tag ok">match {j.match.score}</span>}</p>
       {j.visa?.evidence?.[0] && <blockquote>“{j.visa.evidence[0].quote}” <div className="mut" style={{fontSize:12}}>verified {String(j.visa.verified_at).slice(0,10)} · confidence {j.visa.confidence}</div></blockquote>}
       {j.match?.gate_failures?.length > 0 && <ul className="bad">{j.match.gate_failures.map((g: string) => <li key={g}>{g}</li>)}</ul>}
-      <a href={j.url} target="_blank" rel="noopener noreferrer">Original employer posting ↗</a><Tailor jobId={j.id} />
+      <a href={j.url} target="_blank" rel="noopener noreferrer">Original employer posting ↗</a><Tailor jobId={j.id} /> <a href={`/interview?job=${j.id}`}>Interview prep</a>
     </article>))}</>);
 }

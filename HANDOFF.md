@@ -65,3 +65,4 @@ RuFlo 3.85.1 (`ruflo` npm wrapper over `@claude-flow/cli` 3.85.1) is installed p
 - Still open: Recruitee (token), BambooHR (undocumented), Workday/Oracle/SuccessFactors/iCIMS (host decisions), reasoner findings 3-5 (see ROADMAP).
 
 - 2026-12-10: added Insights page/API (funnel, skill gaps). Baseline 152. Reference repos reviewed, see ROADMAP.md. Next: interview-prep and report export, remaining adapters after host approvals.
+- 2026-12-10: interview prep packs shipped. Baseline 156.

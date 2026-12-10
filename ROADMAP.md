@@ -43,4 +43,4 @@ Status key: **Done** = implemented and covered by a passing test listed in TEST_
 - ai-job-search-dev/ai-job-search: Claude-Code skills; scrape, rank, LaTeX CV/cover letter, tracker, Gmail sync, interview prep, upskill analysis.
 - Already in Elsewhere: discovery, scoring gates, CV tailoring, tracker, reply classification, follow-ups, injection guard, browser agent that stops for approval.
 - Added: `/insights` (funnel and response rate, stale postings, skill gaps from a fixed vocabulary; `insights.py`, web page, 4 tests).
-- Not yet built: interview prep packs, offline HTML report export, Notion/Gmail sync (needs connector decisions), posting-liveness re-check beyond expiry.
+- Interview prep packs DONE (`interview.py`, `GET /api/jobs/{id}/interview-prep`, `/interview?job=ID`, evidence-quoted, no LLM). Not yet built: offline HTML report export, Notion/Gmail sync (needs connector decisions), posting-liveness re-check beyond expiry.
