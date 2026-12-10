@@ -3,7 +3,7 @@
 ## Implemented and tested (test_security.py unless noted)
 
 - Single-owner accounts; scrypt password hashes; 5-failure lockout; session idle expiry 12 h, absolute 7 d; sign-out-everywhere.
-- Session and API tokens stored only as SHA-256 hashes. Scopes read/write/approve; extension/MCP tokens can never hold `approve`.
+- Session and API tokens stored only as SHA-256 hashes. Token scopes are read/write only; NO token (API, extension, MCP) can hold or exercise `approve`.
 - Cookie sessions: HttpOnly, SameSite=Strict; cookie-authenticated writes need `X-Requested-With: elsewhere` and an allowed Origin (CSRF). Every `/api` route except health/login/setup goes through one `authenticate` dependency.
 - Credential vault (Fernet), key from `ELSEWHERE_SECRET_KEY`; refuses the template value; secrets never returned by the API or written to logs.
 - Hash-chained, redacted audit log with `elsewhere user verify-audit`.
@@ -22,3 +22,16 @@
 - AI providers: `ai.py` has Anthropic/OpenAI/Ollama paths but none has been called. Candidate data goes only to the provider you configure; default is none.
 
 Never commit `.env`, CVs, tokens, `data/`. Tests use synthetic data. Report issues privately to the repository owner.
+
+
+## Submission approval (backend-enforced, `approvals.py`)
+- An approval binds to one application: employer, company, vacancy, canonical key, posting content hash, job and form URLs, résumé sha256 and every answer, via a sha256 payload hash. Any change invalidates it.
+- Creating one requires the owner's password (re-auth, shared lockout) from an interactive cookie session or a TTY; API tokens, agents, MCP and the scheduler are refused (403 / exit 2). Approvals expire after 24 h, are single-use (consumed at the final click) and revocable. Only answer keys and a hash are stored.
+- `policy.authorize_submission` requires a matching approval for every actor, including autonomous ones; `record_outcome("submitted")` requires a consumed approval. Tests: `tests/test_approval_enforcement.py` (mutation check: disabling the approval check fails 13 tests).
+- Residual risk: someone holding the owner's password and a live session can approve. The browser agent never bypasses CAPTCHA/MFA.
+
+## RuFlo privilege review
+- Advertised MCP tools are limited to 9 (`CLAUDE_FLOW_MCP_TOOLS` in `.mcp.json`): `memory_store/retrieve/search/list/stats`, `hooks_route/model-route/post-task/model-outcome`. Agent, swarm, workflow, session, task, embeddings, import/export/delete, worker, codemod tools are not advertised (guarded by `tests/test_ruflo_config.py`).
+- Telemetry, federation, cloud agents, plugin marketplaces and the daemon are off. Launch fuse: `RUFLO_AI_MAX_CONCURRENT=1`, 2/hour, 8/day (RuFlo daemon launches only). RuFlo has no dollar cap; `maxAgents` is policy, not a runtime limit.
+- Project permissions (`.claude/settings.json`): narrow allows (pytest, git add/commit, the single dev-branch push, installs); denies for force-push, push to main, other destructive git, `data/`, `.env*`, `.swarm`, raw sqlite, outbound POSTs; asks for Gmail, Tsenta apply/submit/reply, `elsewhere approve|authorize`, any other push.
+- Rollback: `python scripts/rollback_ruflo.py` (verified in a clean copy: 124 RuFlo-independent tests pass without RuFlo; `--restore` reinstates).

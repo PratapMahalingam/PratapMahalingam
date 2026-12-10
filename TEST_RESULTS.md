@@ -15,7 +15,7 @@ ELSEWHERE_CHROMIUM_PATH=/opt/pw-browsers/chromium python -m pytest -v -p no:warn
 
 ## Result of the last full run (2026-12-09)
 
-**106 passed, 0 failed, 0 skipped**, about 30 s.
+**133 passed, 0 failed, 0 skipped** (2026-12-10; 106 was the baseline before approval enforcement. Tests per commit: 23, 31, 31, 48, 66, 94, 104, 105, 106, 113, 113, 133; none removed or renamed. A "117" figure appears nowhere in git history or the docs and could not be reproduced), about 30 s.
 
 | File | Tests | What is exercised |
 |---|---|---|
@@ -165,3 +165,7 @@ tests/test_visa.py::test_marketing_text_is_not_intl_remote PASSED        [ 99%]
 tests/test_web_e2e.py::test_full_ui_flow PASSED                          [100%]
 ============================= 106 passed in 29.44s =============================
 ```
+
+
+## RuFlo benchmark (n=1, indicative only)
+Task: recall 4 project facts. RuFlo memory agent: 26,504 tokens, 10 tool calls, 11.0 s, 4/4 current. Control (read repo files, no memory): 103,073 tokens, 4 calls, 11.4 s, partly stale (docs were stale). One run with different agents is not a valid saving claim. The tool-schema reduction (about 79k to 3.7k tokens) is reported separately and is not claimed as a saving.
