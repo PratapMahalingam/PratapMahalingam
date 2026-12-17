@@ -1,0 +1,1 @@
+declare module "mammoth/mammoth.browser" { const m: { extractRawText(o: { arrayBuffer: ArrayBuffer }): Promise<{ value: string }> }; export default m; export const extractRawText: typeof m.extractRawText; }

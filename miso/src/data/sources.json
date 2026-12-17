@@ -1,0 +1,349 @@
+{
+  "probedAt": "2026-12-17T04:42:05.668Z",
+  "sources": [
+    {
+      "id": "greenhouse:alphasights",
+      "type": "greenhouse",
+      "token": "alphasights",
+      "company": "AlphaSights",
+      "enabled": true,
+      "jobsAtProbe": 68
+    },
+    {
+      "id": "greenhouse:appen",
+      "type": "greenhouse",
+      "token": "appen",
+      "company": "Appen",
+      "enabled": true,
+      "jobsAtProbe": 19
+    },
+    {
+      "id": "greenhouse:bitpanda",
+      "type": "greenhouse",
+      "token": "bitpanda",
+      "company": "Bitpanda",
+      "enabled": true,
+      "jobsAtProbe": 26
+    },
+    {
+      "id": "greenhouse:canonical",
+      "type": "greenhouse",
+      "token": "canonical",
+      "company": "Canonical",
+      "enabled": true,
+      "jobsAtProbe": 320
+    },
+    {
+      "id": "greenhouse:cobblestoneenergy",
+      "type": "greenhouse",
+      "token": "cobblestoneenergy",
+      "company": "Cobblestone Energy",
+      "enabled": true,
+      "jobsAtProbe": 2
+    },
+    {
+      "id": "greenhouse:coinbase",
+      "type": "greenhouse",
+      "token": "coinbase",
+      "company": "Coinbase",
+      "enabled": true,
+      "jobsAtProbe": 225
+    },
+    {
+      "id": "greenhouse:complyadvantage",
+      "type": "greenhouse",
+      "token": "complyadvantage",
+      "company": "ComplyAdvantage",
+      "enabled": true,
+      "jobsAtProbe": 24
+    },
+    {
+      "id": "greenhouse:coreweave",
+      "type": "greenhouse",
+      "token": "coreweave",
+      "company": "CoreWeave",
+      "enabled": true,
+      "jobsAtProbe": 330
+    },
+    {
+      "id": "ashby:crusoe",
+      "type": "ashby",
+      "token": "crusoe",
+      "company": "Crusoe",
+      "enabled": true,
+      "jobsAtProbe": 247
+    },
+    {
+      "id": "lever:crypto",
+      "type": "lever",
+      "token": "crypto",
+      "company": "Crypto.com",
+      "enabled": true,
+      "jobsAtProbe": 102
+    },
+    {
+      "id": "greenhouse:deliveroo",
+      "type": "greenhouse",
+      "token": "deliveroo",
+      "company": "Deliveroo",
+      "enabled": true,
+      "jobsAtProbe": 187
+    },
+    {
+      "id": "greenhouse:ebury",
+      "type": "greenhouse",
+      "token": "ebury",
+      "company": "Ebury",
+      "enabled": true,
+      "jobsAtProbe": 188
+    },
+    {
+      "id": "smartrecruiters:experian",
+      "type": "smartrecruiters",
+      "token": "experian",
+      "company": "experian",
+      "enabled": true,
+      "jobsAtProbe": 414
+    },
+    {
+      "id": "greenhouse:feedzai",
+      "type": "greenhouse",
+      "token": "feedzai",
+      "company": "Feedzai",
+      "enabled": true,
+      "jobsAtProbe": 14
+    },
+    {
+      "id": "greenhouse:fireblocks",
+      "type": "greenhouse",
+      "token": "fireblocks",
+      "company": "Fireblocks",
+      "enabled": true,
+      "jobsAtProbe": 39
+    },
+    {
+      "id": "greenhouse:flexport",
+      "type": "greenhouse",
+      "token": "flexport",
+      "company": "Flexport",
+      "enabled": true,
+      "jobsAtProbe": 230
+    },
+    {
+      "id": "greenhouse:gocardless",
+      "type": "greenhouse",
+      "token": "gocardless",
+      "company": "GoCardless",
+      "enabled": true,
+      "jobsAtProbe": 26
+    },
+    {
+      "id": "lever:kpler",
+      "type": "lever",
+      "token": "kpler",
+      "company": "Kpler",
+      "enabled": true,
+      "jobsAtProbe": 96
+    },
+    {
+      "id": "greenhouse:labelbox",
+      "type": "greenhouse",
+      "token": "labelbox",
+      "company": "Labelbox",
+      "enabled": true,
+      "jobsAtProbe": 15
+    },
+    {
+      "id": "ashby:lambda",
+      "type": "ashby",
+      "token": "lambda",
+      "company": "Lambda",
+      "enabled": true,
+      "jobsAtProbe": 113
+    },
+    {
+      "id": "personio:matrix42",
+      "type": "personio",
+      "token": "matrix42",
+      "company": "Matrix42",
+      "enabled": true,
+      "jobsAtProbe": 24
+    },
+    {
+      "id": "ashby:mercor",
+      "type": "ashby",
+      "token": "mercor",
+      "company": "Mercor",
+      "enabled": true,
+      "jobsAtProbe": 94
+    },
+    {
+      "id": "greenhouse:monzo",
+      "type": "greenhouse",
+      "token": "monzo",
+      "company": "Monzo",
+      "enabled": true,
+      "jobsAtProbe": 63
+    },
+    {
+      "id": "lever:moonpay",
+      "type": "lever",
+      "token": "moonpay",
+      "company": "MoonPay",
+      "enabled": true,
+      "jobsAtProbe": 23
+    },
+    {
+      "id": "greenhouse:n26",
+      "type": "greenhouse",
+      "token": "n26",
+      "company": "N26",
+      "enabled": true,
+      "jobsAtProbe": 24
+    },
+    {
+      "id": "personio:nfon",
+      "type": "personio",
+      "token": "nfon",
+      "company": "NFON",
+      "enabled": true,
+      "jobsAtProbe": 7
+    },
+    {
+      "id": "lever:nium",
+      "type": "lever",
+      "token": "nium",
+      "company": "Nium",
+      "enabled": true,
+      "jobsAtProbe": 39
+    },
+    {
+      "id": "greenhouse:okx",
+      "type": "greenhouse",
+      "token": "okx",
+      "company": "OKX",
+      "enabled": true,
+      "jobsAtProbe": 411
+    },
+    {
+      "id": "greenhouse:project44",
+      "type": "greenhouse",
+      "token": "project44",
+      "company": "project44",
+      "enabled": true,
+      "jobsAtProbe": 10
+    },
+    {
+      "id": "greenhouse:ripple",
+      "type": "greenhouse",
+      "token": "ripple",
+      "company": "Ripple",
+      "enabled": true,
+      "jobsAtProbe": 98
+    },
+    {
+      "id": "greenhouse:scaleai",
+      "type": "greenhouse",
+      "token": "scaleai",
+      "company": "Scale AI",
+      "enabled": true,
+      "jobsAtProbe": 162
+    },
+    {
+      "id": "greenhouse:snorkelai",
+      "type": "greenhouse",
+      "token": "snorkelai",
+      "company": "Snorkel AI",
+      "enabled": true,
+      "jobsAtProbe": 40
+    },
+    {
+      "id": "smartrecruiters:sodexo",
+      "type": "smartrecruiters",
+      "token": "sodexo",
+      "company": "sodexo",
+      "enabled": true,
+      "jobsAtProbe": 150
+    },
+    {
+      "id": "greenhouse:spire",
+      "type": "greenhouse",
+      "token": "spire",
+      "company": "Spire",
+      "enabled": true,
+      "jobsAtProbe": 18
+    },
+    {
+      "id": "greenhouse:sumup",
+      "type": "greenhouse",
+      "token": "sumup",
+      "company": "SumUp",
+      "enabled": true,
+      "jobsAtProbe": 325
+    },
+    {
+      "id": "ashby:surge-ai",
+      "type": "ashby",
+      "token": "surge-ai",
+      "company": "Surge AI",
+      "enabled": true,
+      "jobsAtProbe": 36
+    },
+    {
+      "id": "ashby:sylvera",
+      "type": "ashby",
+      "token": "sylvera",
+      "company": "Sylvera",
+      "enabled": true,
+      "jobsAtProbe": 10
+    },
+    {
+      "id": "greenhouse:thunes",
+      "type": "greenhouse",
+      "token": "thunes",
+      "company": "Thunes",
+      "enabled": true,
+      "jobsAtProbe": 38
+    },
+    {
+      "id": "greenhouse:tide",
+      "type": "greenhouse",
+      "token": "tide",
+      "company": "Tide",
+      "enabled": true,
+      "jobsAtProbe": 91
+    },
+    {
+      "id": "ashby:trading212",
+      "type": "ashby",
+      "token": "trading212",
+      "company": "Trading 212",
+      "enabled": true,
+      "jobsAtProbe": 43
+    },
+    {
+      "id": "greenhouse:veriff",
+      "type": "greenhouse",
+      "token": "veriff",
+      "company": "Veriff",
+      "enabled": true,
+      "jobsAtProbe": 8
+    },
+    {
+      "id": "personio:vivid",
+      "type": "personio",
+      "token": "vivid",
+      "company": "Vivid Money",
+      "enabled": true,
+      "jobsAtProbe": 17
+    },
+    {
+      "id": "ashby:watershed",
+      "type": "ashby",
+      "token": "watershed",
+      "company": "Watershed",
+      "enabled": true,
+      "jobsAtProbe": 40
+    }
+  ]
+}

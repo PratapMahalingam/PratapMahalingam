@@ -1,0 +1,22 @@
+{
+  "name": "MISO – career intelligence",
+  "short_name": "MISO",
+  "description": "A private career-intelligence companion with a kitten called Miso.",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#071521",
+  "theme_color": "#071521",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    { "name": "Talk to Miso", "url": "/miso" },
+    { "name": "Applications", "url": "/applications" },
+    { "name": "Discover", "url": "/discover" }
+  ]
+}

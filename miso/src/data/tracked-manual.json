@@ -1,0 +1,40 @@
+{
+  "verifiedOn": "2026-12-17",
+  "note": "Entries here were checked by reading the employer's or programme's own web page on the date shown. Everything else is unverified.",
+  "items": [
+    {
+      "key": "cern-jfa", "requested": "CERN Junior Financial Analyst", "company": "CERN", "title": "Junior Financial Analyst (FAP-FPC-BP-2026-262-GRAE)", "kind": "job",
+      "country": "Switzerland", "city": "Geneva", "verification": "verified-closed", "appliedByUser": true,
+      "sourceUrl": "https://careers.cern/jobs/fap-fpc-bp-2026-262-grae/",
+      "applyUrl": "https://careers.cern/jobs/fap-fpc-bp-2026-262-grae/",
+      "deadline": "2026-12-10",
+      "detail": "careers.cern page (read 2026-12-17) shows 'Before 10/12/2026 at 23:59 (Geneva Time)', so applications have closed. Eligibility on that page: national of a CERN Member or Associate Member State; max 2 years professional experience since graduation; bachelor's or master's (no PhD); never held a CERN fellow/graduate contract. 24-month contract, hybrid, ideal start 01/02/2027. Stipend stated as CHF 5266 or 5793 net per month depending on degree. Relocation package (installation grant and travel) 'depending on individual circumstances'; CERN assists with visa/work permit processes. Preserved as APPLIED per your instruction.",
+      "salary": { "min": 5266, "max": 5793, "currency": "CHF", "period": "month", "status": "confirmed", "quote": "A monthly net stipend of either 5266 or 5793 Swiss Francs per month depending on your degree." },
+      "sponsorship": { "status": "conditional", "quote": "CERN assists with the necessary visa and work permit processes for its employees." },
+      "relocation": { "status": "conditional", "quote": "A relocation package (installation grant and travel expenses) depending on your individual circumstances." },
+      "insurance": { "status": "confirmed", "quote": "Coverage by CERN's comprehensive health insurance scheme" },
+      "nationalityNote": "Must be a national of a CERN Member or Associate Member State. India is listed as an Associate Member State (since 16 Jan 2017) on home.cern and council.web.cern.ch, read 2026-12-17, so this criterion appears to be met. The vacancy itself has closed."
+    },
+    {
+      "key": "emle", "requested": "EMLE", "company": "EMLE consortium (coordinated at Erasmus University Rotterdam)", "title": "European Master in Law and Economics (Erasmus Mundus) 2027/2028", "kind": "programme",
+      "country": "Netherlands", "verification": "verified-open",
+      "sourceUrl": "https://emle.org/application-2/", "applyUrl": "https://emle.org/application-2/",
+      "deadline": "2026-12-31",
+      "detail": "emle.org (read 2026-12-17): application period for 2027/2028 opened 1 Sep 2026; deadline 31 Dec 2026 23:59 CET for non-European applicants, 15 Jan 2027 23:59 CET for European applicants. Admission subject requirements, tuition/stipend amounts and English-test rules were NOT read; check the programme page before applying."
+    },
+    {
+      "key": "glocal", "requested": "GLOCAL", "company": "GLOCAL consortium", "title": "GLOCAL: Global Markets, Local Creativities (Erasmus Mundus Joint Master's) 2027-2029", "kind": "programme",
+      "country": "United Kingdom", "verification": "verified-open",
+      "sourceUrl": "https://globallocal-erasmusmundus.eu/how-to-apply/", "applyUrl": "https://globallocal-erasmusmundus.eu/how-to-apply/",
+      "deadline": "2027-01-14",
+      "detail": "globallocal-erasmusmundus.eu (read 2026-12-17): scholarship applications (all tracks) close 14 Jan 2027, 13:00 UK time; scholarship outcomes in April 2027. Subject requirements, stipend amounts and English-test rules were NOT read."
+    },
+    {
+      "key": "m3ep", "requested": "M3EP", "company": "M3EP consortium (University of Copenhagen, Heidelberg, Milan, Charles, Warsaw; 4EU+)", "title": "European Environmental Economics and Policy (M3EP, Erasmus Mundus Joint Master's) 2027/2028", "kind": "programme",
+      "country": "Denmark", "verification": "verified-open",
+      "sourceUrl": "https://www.ipw.uni-heidelberg.de/en/newsroom/applications-now-open-for-the-20272028-intake-of-the-m3ep-masters-programme", "applyUrl": "https://m3ep.eu/",
+      "deadline": "2027-01-15",
+      "detail": "Heidelberg University's Institute of Political Science page (published 2026-11-12, read 2026-12-17): non-EU/EEA/Swiss applicants deadline 15 Jan 2027 23:59 CET (portal open since 15 Nov 2026); EU/EEA/Swiss deadline 1 Mar 2027. Subject requirements, stipend and English-test rules NOT read; the official programme site is m3ep.eu."
+    }
+  ]
+}
