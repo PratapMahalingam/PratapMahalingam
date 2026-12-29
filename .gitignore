@@ -31,3 +31,4 @@ screenshots/
 .claude/settings.local.json
 .claude-flow/budget/
 .eva_sync/
+backend/.claude-flow/
