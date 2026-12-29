@@ -260,16 +260,17 @@ def test_persona_reports_only_stored_activity(s):
     assert "cannot tell you why" in persona.handle(s, cand, "why was I rejected?")["reply"]
 
 # ---------- command centre sync ----------
-def test_sync_batches_versions_and_page_can_only_stop(s, eva_home):
+def test_sync_chunks_versions_and_page_can_only_stop(s, eva_home):
     from eva import sync
-    snap = {"state": {"x": 1}, "opportunities": [{"key": f"k{i}", "title": "t"} for i in range(60)], "applications": [], "activity": [], "notifications": []}
-    batches = sync.ops(snap, {"meta/state": 7})
-    assert [len(b) for b in batches] == [50, 11]
-    st = next(o for b in batches for o in b if o["path"] == "meta/state"); assert st["ifVersion"] == 7
+    snap = {"state": {"x": 1}, "opportunities": [{"key": f"k{i}", "title": "t" * 1000} for i in range(400)], "applications": [], "activity": [], "notifications": []}
+    docs = sync.build_docs(snap); opp = [p for p in docs if p.startswith("board/opps_")]
+    assert len(opp) >= 2 and sum(len(docs[p]["rows"]) for p in opp) == 400 and all(len(__import__("json").dumps(docs[p])) < 250_000 for p in docs)
+    assert "board/apps_0" in docs and docs["board/apps_0"]["rows"] == []                # empty collections still clear the page
+    batches = sync.ops(snap, {"meta/state": 7, "board/opps_9": 2})
+    flat = [o for b in batches for o in b]
+    assert {"op": "delete", "path": "board/opps_9", "ifVersion": 2} in flat and next(o for o in flat if o["path"] == "meta/state")["ifVersion"] == 7
     assert sync.apply_commands({"on": False}) == {"applied": None}
     assert sync.apply_commands({"on": True, "requested_at": "now"})["applied"] == "emergency_stop"
-    gone = sync.ops({**snap, "opportunities": []}, {"opps/abc": 3, "activity/x": 1})
-    assert {"op": "delete", "path": "opps/abc", "ifVersion": 3} in gone[0] and not any(o["path"] == "activity/x" and o["op"] == "delete" for o in gone[0])
     from elsewhere import db
     s2 = db.session(); assert P.get_setting(s2, "emergency_stop", False); s2.close()
 
@@ -313,3 +314,20 @@ def test_bundle_roundtrip_restores_into_an_empty_home(s, eva_home, tmp_path):
     assert s2.scalar(select(E.ExternalApplication).where(E.ExternalApplication.source == "eva")).outcome == "applied"
     assert notify.notify(s2, "k-sent", "high", "x", "t", "b") is None                    # never pushed twice after a restart
     s2.close()
+
+def test_proxied_form_host_fallback_is_narrow(monkeypatch):
+    import socket
+    from elsewhere import security as SEC
+    def nodns(*a, **k): raise socket.gaierror("no dns")
+    monkeypatch.setattr(socket, "getaddrinfo", nodns)
+    monkeypatch.setenv("HTTPS_PROXY", "http://proxy.test:8080")
+    assert SEC.check_url("https://job-boards.greenhouse.io/x/jobs/1")
+    with pytest.raises(SEC.UnsafeURL): SEC.check_url("https://evil.example/apply")
+    monkeypatch.delenv("HTTPS_PROXY"); monkeypatch.delenv("https_proxy", raising=False)
+    with pytest.raises(SEC.UnsafeURL): SEC.check_url("https://job-boards.greenhouse.io/x/jobs/1")
+
+def test_label_answer_tolerates_rendered_label_noise():
+    from elsewhere.browser_agent import label_answer
+    ans = {"label:do you require visa sponsorship": "Yes", "label:do you": "No"}
+    assert label_answer(ans, "Do you require visa sponsorship? * question_18905238008") == "Yes"
+    assert label_answer(ans, "Are you open to relocation?*") is None          # too-short keys never match loosely

@@ -1,7 +1,12 @@
+import os
 import ipaddress, socket
 from urllib.parse import urlparse
 
 class UnsafeURL(ValueError): pass
+
+# Official ATS application-form hosts. Behind an egress proxy the container may not resolve them locally (the proxy does);
+# only these exact hosts, only with a proxy configured, skip the local-resolution check. Everything else must resolve publicly.
+PROXIED_FORM_HOSTS = {"job-boards.greenhouse.io", "job-boards.eu.greenhouse.io", "boards.greenhouse.io", "jobs.lever.co", "jobs.eu.lever.co", "jobs.ashbyhq.com"}
 
 def check_url(url: str, *, allow_local: bool = False) -> str:
     """SSRF guard: https only, no credentials in URL, no private/loopback/link-local targets."""
@@ -11,7 +16,9 @@ def check_url(url: str, *, allow_local: bool = False) -> str:
     host = u.hostname
     if not host: raise UnsafeURL("no host")
     try: infos = {i[4][0] for i in socket.getaddrinfo(host, u.port or 443)}
-    except socket.gaierror: raise UnsafeURL("unresolvable host")
+    except socket.gaierror:
+        if host in PROXIED_FORM_HOSTS and (os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy")): return url
+        raise UnsafeURL("unresolvable host")
     for ip in infos:
         a = ipaddress.ip_address(ip)
         if (a.is_private or a.is_loopback or a.is_link_local or a.is_reserved or a.is_multicast) and not allow_local:

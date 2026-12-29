@@ -89,6 +89,7 @@ const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safe=u=>typeof u==='string'&&u.startsWith('https://')?u:null;
 const D={opps:[],apps:[],acts:[],notes:[],state:null,ready:false};
+const RANK={eligible_ready:0,eligible_missing_docs:1,stretch:2,verify:3,expired:4};
 const LBL={eligible_ready:'Eligible, ready',eligible_missing_docs:'Eligible, docs needed',verify:'Verify first',stretch:'Stretch',expired:'Expired'};
 let db=null,sample=null,tts=null,dict=null,stopDoc=null;
 
@@ -111,7 +112,7 @@ function card(o){
 function viewOpps(kind){
   const list=D.opps.filter(o=>kind==='job'?o.kind==='job':o.kind!=='job');
   const cls=$('fcls')?.value||'',q=($('fq')?.value||'').toLowerCase();
-  const rows=list.filter(o=>(!cls||o.classification===cls)&&(!q||`${o.title} ${o.organisation} ${o.country}`.toLowerCase().includes(q))).sort((a,b)=>((b.scores||{}).priority||0)-((a.scores||{}).priority||0));
+  const rows=list.filter(o=>(!cls||o.classification===cls)&&(!q||`${o.title} ${o.organisation} ${o.country}`.toLowerCase().includes(q))).sort((a,b)=>(RANK[a.classification]??9)-(RANK[b.classification]??9)||((b.scores||{}).priority||0)-((a.scores||{}).priority||0));
   return `<div class="filters"><select id="fcls" aria-label="Classification"><option value="">All classes</option>${Object.entries(LBL).map(([k,v])=>`<option value="${k}" ${k===cls?'selected':''}>${v}</option>`).join('')}</select><input id="fq" placeholder="Search title, organisation, country" value="${esc(q)}" aria-label="Search"></div>
   <p class="muted">Priority blends fit, eligibility, funding, source reliability and strategic value. It is never a chance of selection.</p>
   ${rows.length?`<div class="cards">${rows.map(card).join('')}</div>`:`<div class="empty">${D.ready?'Nothing here yet. EVA adds items after each verified run.':'Loading…'}</div>`}`}
@@ -186,10 +187,16 @@ $('stop').addEventListener('click',()=>toggleStop());
   const timer=setTimeout(()=>{if(!D.ready){D.ready=true;render()}},10000);
   try{db=await claude.use('db')}catch{}
   if(db){
-    const sub=(col,key,map)=>db.collection(col).onSnapshot(snap=>{D[key]=snap.docs.map(d=>({...d.data(),_id:d.id}));if(map)map();clearTimeout(timer);D.ready=true;render()},()=>{clearTimeout(timer);D.ready=true;render()});
-    sub('opps','opps');sub('apps','apps',()=>D.apps.sort((a,b)=>String(b.updated_at).localeCompare(String(a.updated_at))));
-    sub('activity','acts',()=>D.acts.sort((a,b)=>String(b.at).localeCompare(String(a.at))));
-    sub('notes','notes',()=>D.notes.sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))));
+    const KEY={opps:'opps',apps:'apps',activity:'acts',notes:'notes'};
+    db.collection('board').onSnapshot(snap=>{
+      const acc={opps:[],apps:[],acts:[],notes:[]};
+      snap.docs.forEach(d=>{const v=d.data(),k=KEY[v.kind];if(k&&Array.isArray(v.rows))acc[k].push(...v.rows)});
+      Object.assign(D,acc);
+      D.apps.sort((a,b)=>String(b.updated_at).localeCompare(String(a.updated_at)));
+      D.acts.sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+      D.notes.sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
+      clearTimeout(timer);D.ready=true;render();
+    },()=>{clearTimeout(timer);D.ready=true;render()});
     db.doc('meta/state').onSnapshot(s=>{D.state=s.exists?s.data():null;render()},()=>{});
     db.doc('commands/stop').onSnapshot(s=>{stopDoc=s.exists?s.data():null;renderTop()},()=>{});
   }else{D.ready=true;render()}

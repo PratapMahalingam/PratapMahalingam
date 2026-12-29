@@ -38,6 +38,21 @@ def label_of(page, el) -> str:
 
 def norm_label(t: str) -> str: return re.sub(r"[^a-z0-9]+", " ", (t or "").lower()).strip()[:120]
 
+def label_answer(answers: dict, lab: str):
+    """Approved `label:` answer for a rendered label. Rendered labels carry extra text (required marks, repeated text,
+    field ids such as 'question_123'), so the longest approved label the rendered one starts with wins."""
+    n = norm_label(re.sub(r"\bquestion_\d+\b", " ", lab or ""))
+    if "label:" + n in answers: return answers["label:" + n]
+    best = max((k[6:] for k in answers if k.startswith("label:") and len(k) > 10 and n.startswith(k[6:])), key=len, default=None)
+    return answers["label:" + best] if best else None
+
+def pick_combobox(pg, el, val: str) -> bool:
+    """Custom dropdowns (role=combobox, e.g. new Greenhouse boards): type, then click the option whose text equals the answer."""
+    el.click(); el.fill(str(val)); pg.wait_for_timeout(300)
+    opt = pg.get_by_role("option", name=re.compile(rf"^\s*{re.escape(str(val))}\s*$", re.I))
+    if opt.count() != 1: el.press("Escape"); return False
+    opt.first.click(); return True
+
 def run_application(application_id: int, form_url: str, answers: dict, resume_path: str, *, checkpoint_dir="data/checkpoints",
                     screenshot_dir="data/screenshots", allow_local=False, headless=True, dry_run=False, actor="browser-agent",
                     cover_letter_path: str | None = None) -> dict:
@@ -49,7 +64,7 @@ def run_application(application_id: int, form_url: str, answers: dict, resume_pa
     log: list[dict] = []   # execution history; values of sensitive fields are not stored
     filled: dict = {}
     with sync_playwright() as pw:
-        exe = os.environ.get('ELSEWHERE_CHROMIUM_PATH'); b = pw.chromium.launch(headless=headless, **({'executable_path': exe, 'args': ['--no-sandbox']} if exe else {})); pg = b.new_page()
+        exe = os.environ.get('ELSEWHERE_CHROMIUM_PATH'); px = os.environ.get('HTTPS_PROXY') or os.environ.get('https_proxy'); b = pw.chromium.launch(headless=headless, **({'executable_path': exe, 'args': ['--no-sandbox']} if exe else {}), **({'proxy': {'server': px}} if px and not allow_local else {})); pg = b.new_page()
         def guard(route):  # block navigation off the target host
             u = urlparse(route.request.url)
             if route.request.is_navigation_request() and u.hostname != host: log.append({"blocked_nav": route.request.url}); return route.abort()
@@ -65,7 +80,8 @@ def run_application(application_id: int, form_url: str, answers: dict, resume_pa
                 cp.save(state="blocked_challenge", step=step); b.close(); return {"state": "blocked_challenge", "log": log}
             missing = []
             for el in pg.locator("input:visible, select:visible, textarea:visible").all():
-                t = (el.get_attribute("type") or "text").lower()
+                try: t = (el.get_attribute("type", timeout=3000) or "text").lower()
+                except Exception: continue   # element re-rendered away (custom dropdowns rebuild the DOM); the next step re-scans
                 if t in ("hidden", "submit", "button"): continue
                 lab = label_of(pg, el); name = el.get_attribute("name") or lab
                 if t == "file":
@@ -74,12 +90,14 @@ def run_application(application_id: int, form_url: str, answers: dict, resume_pa
                     el.set_input_files(cover_letter_path if is_cl else resume_path); log.append({"upload": name}); filled[name] = "<cover_letter>" if is_cl else "<resume>"; continue
                 key = next((k for k, rx in SENSITIVE if re.search(rx, lab, re.I)), None) or next((k for k, rx in SIMPLE if re.search(rx, lab, re.I)), None)
                 val = answers.get(key) if key else None
-                if val is None: val = answers.get("label:" + norm_label(lab))
+                if val is None: val = label_answer(answers, lab)
                 if val is None:
                     required = el.get_attribute("required") is not None or "*" in lab
                     if required: missing.append({"field": lab.strip()[:120], "kind": "sensitive" if key in dict(SENSITIVE) else "unmapped"})
                     continue
                 if el.evaluate("e=>e.tagName") == "SELECT": el.select_option(label=str(val))
+                elif el.get_attribute("role") == "combobox":
+                    if not pick_combobox(pg, el, val): missing.append({"field": lab.strip()[:120], "kind": "option_not_found"}); continue
                 else: el.fill(str(val))
                 filled[name] = "<redacted>" if key in dict(SENSITIVE) else str(val); log.append({"filled": name})
             req_missing = missing

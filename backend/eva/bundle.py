@@ -10,7 +10,7 @@ Bundle documents (collection `vault`):
   vault/ledger                       EVA's own applications, notification keys, applied commands, emergency stop
 The public list of verified employer boards is committed in eva/boards_seed.json (public data)."""
 from __future__ import annotations
-import json, pathlib, datetime as dt
+import json, pathlib, re, datetime as dt
 from sqlalchemy import select
 from elsewhere import models as M, services as S, policy as P
 from . import config as C, models as E
@@ -83,3 +83,13 @@ def seed_boards(s) -> int:
 def write_seed(s) -> int:
     rows = sorted({(c.ats, c.board_id, c.name) for c in s.scalars(select(M.Company).where(M.Company.verified == True))})  # noqa
     SEED.write_text(json.dumps([{"ats": a, "board": b, "name": n} for a, b, n in rows], indent=0)); return len(rows)
+
+def from_db_export(jsonl: pathlib.Path, out: pathlib.Path) -> list[str]:
+    """Turn a db_list/db_query `as_file` export of the `vault` collection into the files `restore` reads."""
+    out.mkdir(parents=True, exist_ok=True); names = []
+    for line in jsonl.read_text().splitlines():
+        if not line.strip(): continue
+        d = json.loads(line); name = d["id"].split("/")[-1]
+        if not re.fullmatch(r"(?:kb|cv|ledger|history_\d+)", name): continue   # only known bundle documents
+        _w(out, name, d["data"]); names.append(name)
+    return names

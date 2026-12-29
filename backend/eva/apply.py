@@ -74,7 +74,7 @@ def execute(s, application_id: int, *, dry_run: bool = True, actor: str = "eva-a
     a = s.get(M.Application, application_id); cand = s.get(M.Candidate, a.candidate_id); job = a.job
     if P.get_setting(s, "emergency_stop", False): return {"state": "stopped", "reason": "emergency stop is active"}
     plan = plan_answers(s, cand, job)
-    if plan["unresolved"]: return {"state": "needs_user_input", "questions": plan["unresolved"]}
+    if plan["unresolved"] and not dry_run: return {"state": "needs_user_input", "questions": plan["unresolved"]}   # a dry run still fills what it can
     docs = C.home() / "documents" / (a.notes or "").replace("documents: ", "")
     resume, cl = docs / "cv.pdf", docs / "cover_letter.pdf"
     if not resume.exists(): return {"state": "error", "reason": "tailored CV missing; run prepare first"}

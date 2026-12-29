@@ -143,6 +143,9 @@ def export_state(s) -> dict:
     opps = [opp(o) for o in s.scalars(select(E.Opportunity).where(E.Opportunity.classification.notin_(("ineligible",))))]
     apps = [{"id": a.id, "company": a.job.company.name, "title": a.job.title, "state": a.state, "mode": a.mode, "updated_at": a.updated_at.isoformat() if a.updated_at else None,
              "url": a.job.job_url} for a in s.scalars(select(M.Application))]
+    have = {a["company"] + "|" + a["title"] for a in apps}
+    apps += [{"id": f"ledger:{x.source_id[:12]}", "company": x.company, "title": x.title, "state": x.status, "mode": "restored", "updated_at": None,
+              "url": x.url} for x in s.scalars(select(E.ExternalApplication).where(E.ExternalApplication.source == "eva")) if f"{x.company}|{x.title}" not in have]
     acts = [{"id": a.id, "at": a.at.isoformat(), "agent": a.agent, "action": a.action, "summary": a.summary, "ok": a.ok} for a in s.scalars(select(E.Activity).order_by(E.Activity.id.desc()).limit(200))]
     notes = [{"key": n.key, "priority": n.priority, "category": n.category, "title": n.title, "body": n.body, "link": n.link, "created_at": n.created_at.isoformat()}
              for n in s.scalars(select(E.Notification).order_by(E.Notification.id.desc()).limit(100))]

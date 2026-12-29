@@ -92,10 +92,12 @@ def dump(out_dir: str):
     out(bundle.dump(_s(), pathlib.Path(out_dir)))
 
 @app.command()
-def restore(src_dir: str):
-    """Rebuild EVA_HOME and the ledger in a fresh container from a bundle read back from the Command Centre database."""
-    import pathlib
+def restore(src: str):
+    """Rebuild EVA_HOME and the ledger in a fresh container. SRC is a bundle directory, or the vault export file from db_list(as_file)."""
+    import pathlib, tempfile
     from . import bundle
-    out(bundle.restore(_s(), pathlib.Path(src_dir)))
+    p = pathlib.Path(src)
+    if p.is_file(): d = pathlib.Path(tempfile.mkdtemp(prefix="eva-vault-")); bundle.from_db_export(p, d); p = d
+    out(bundle.restore(_s(), p))
 
 if __name__ == "__main__": app()
