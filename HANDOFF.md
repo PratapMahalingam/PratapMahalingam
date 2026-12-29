@@ -66,3 +66,6 @@ RuFlo 3.85.1 (`ruflo` npm wrapper over `@claude-flow/cli` 3.85.1) is installed p
 
 - 2026-12-10: added Insights page/API (funnel, skill gaps). Baseline 152. Reference repos reviewed, see ROADMAP.md. Next: interview-prep and report export, remaining adapters after host approvals.
 - 2026-12-10: interview prep packs shipped. Baseline 156.
+
+## EVA (2026-12-29)
+EVA career assistant lives in `backend/eva/`. Status, checklist, credentials and limitations: see EVA_STATUS.md.
