@@ -13,7 +13,15 @@ ELSEWHERE_CHROMIUM_PATH=/opt/pw-browsers/chromium python -m pytest -v -p no:warn
 
 `ELSEWHERE_CHROMIUM_PATH` points at a Chromium binary (the browser-agent, extension and UI e2e tests launch real headless Chromium; without it, those fail on a Playwright/browser version mismatch). Ports 3000 and 8000 must be free for the UI e2e test (it skips otherwise).
 
-## Result of the last full run (2026-12-09)
+## Result of the last full run (2026-12-29, EVA)
+
+**195 passed, 1 deselected** (`--deselect tests/test_web_e2e.py`, which needs free ports and a built web UI). 39 of these are EVA tests (`tests/test_eva.py`) plus `tests/test_eva_pii_guard.py`.
+
+Live checks (not unit tests):
+- the vault was restored from the artifact database into an empty `EVA_HOME`, keeping 568 history rows, 4 academic records, 3 open applications and 5 notification keys;
+- a dry run on a live Greenhouse form filled 10 fields, uploaded the CV and set 2 custom dropdowns. It stopped at 6 owner-only questions, so the review stage was not reached and nothing was submitted.
+
+## Earlier run (2026-12-09)
 
 **156 passed, 0 failed, 0 skipped** (2026-12-10; 152 before interview prep; 149 before Insights; 145 before the Personio adapter; 133 before the visa hardening tests; 106 was the baseline before approval enforcement. Tests per commit: 23, 31, 31, 48, 66, 94, 104, 105, 106, 113, 113, 133; none removed or renamed. A "117" figure appears nowhere in git history or the docs and could not be reproduced), about 30 s.
 

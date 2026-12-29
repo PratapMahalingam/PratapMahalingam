@@ -326,14 +326,35 @@ def test_proxied_form_host_fallback_is_narrow(monkeypatch):
     monkeypatch.delenv("HTTPS_PROXY"); monkeypatch.delenv("https_proxy", raising=False)
     with pytest.raises(SEC.UnsafeURL): SEC.check_url("https://job-boards.greenhouse.io/x/jobs/1")
 
-def test_label_answer_tolerates_rendered_label_noise():
+def test_label_answer_is_exact_never_a_loose_prefix():
     from elsewhere.browser_agent import label_answer
-    ans = {"label:do you require visa sponsorship": "Yes", "label:do you": "No"}
+    ans = {"label:do you require visa sponsorship": "Yes", "label:do you": "No", "label:why us": "Because"}
     assert label_answer(ans, "Do you require visa sponsorship? * question_18905238008") == "Yes"
-    assert label_answer(ans, "Are you open to relocation?*") is None          # too-short keys never match loosely
+    assert label_answer(ans, "Why us?* Why us? question_1") == "Because"                    # label rendered twice
+    assert label_answer(ans, "Do you agree to arbitration?*") is None                    # shares a prefix: never answered
 
-def test_prepare_top_respects_one_per_employer_source():
-    import inspect
-    from eva import cycle
-    src = inspect.getsource(cycle.prepare_top)
-    assert "per_company_30d" in src and "recent(j.company_id) >= cap" in src
+def test_fresh_container_keeps_academic_open_apps_and_employer_cap(s, eva_home, tmp_path, monkeypatch):
+    import os, shutil, datetime as dt
+    from eva import bundle, models as E, config as C, history, cycle, apply as AP
+    from elsewhere import db
+    from tests.test_pipeline import _mk
+    C.private("kb.json").parent.mkdir(parents=True, exist_ok=True); C.private("kb.json").write_text("{}"); C.private("cv.md").write_text("# CV")
+    a = _auto_app(s, key="open1"); a.state = "needs_user_input"; co, title, country, url = a.job.company.name, a.job.title, a.job.country, a.job.job_url
+    s.add(E.Opportunity(key="phd:1", fingerprint="f", kind="phd", source="uni", title="Funded PhD", url="https://uni.test/phd",
+                        deadline=dt.datetime(2027, 1, 15), funding="fully_funded", hidden_gem=True)); s.commit()
+    bundle.dump(s, tmp_path / "out")
+    shutil.rmtree(eva_home); db.reset_engine()                                                    # fresh container
+    os.environ["DATABASE_URL"] = f"sqlite:///{tmp_path}/fresh.db"; db.init_db(); s2 = db.session()
+    r = bundle.restore(s2, tmp_path / "out")
+    assert r["academic_restored"] == 1 and s2.scalar(select(E.Opportunity).where(E.Opportunity.key == "phd:1")).deadline.day == 15
+    open_app = s2.scalar(select(E.ExternalApplication).where(E.ExternalApplication.source == "eva"))
+    assert open_app.status == "needs_user_input" and open_app.outcome == "prepared"           # kept open, not marked as sent
+    assert history.already_applied(s2, co, title, country, None, url) is not None              # never prepared twice
+    j2 = _mk(s2, "Visa sponsorship is available for this role.", title="Senior Data Analyst", key="other", co=co)   # same employer
+    j2.status = "discovered"
+    s2.add(E.Opportunity(key="job:2", fingerprint="g", kind="job", source="ats", title=j2.title, url=j2.job_url,
+                         classification="eligible_ready", scores={"priority": 90}, reasons={"job_id": j2.id})); s2.commit()
+    called = []
+    monkeypatch.setattr(AP, "prepare", lambda *x, **k: called.append(1) or {"state": "awaiting_review"})
+    assert cycle.prepare_top(s2, None, 3) == [] and not called                                  # one per employer per 30 days
+    s2.close()

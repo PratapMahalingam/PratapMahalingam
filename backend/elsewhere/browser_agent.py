@@ -40,11 +40,11 @@ def norm_label(t: str) -> str: return re.sub(r"[^a-z0-9]+", " ", (t or "").lower
 
 def label_answer(answers: dict, lab: str):
     """Approved `label:` answer for a rendered label. Rendered labels carry extra text (required marks, repeated text,
-    field ids such as 'question_123'), so the longest approved label the rendered one starts with wins."""
+    field ids such as 'question_123'). Only an exact match, or the label repeated, counts: never a loose prefix."""
     n = norm_label(re.sub(r"\bquestion_\d+\b", " ", lab or ""))
-    if "label:" + n in answers: return answers["label:" + n]
-    best = max((k[6:] for k in answers if k.startswith("label:") and len(k) > 10 and n.startswith(k[6:])), key=len, default=None)
-    return answers["label:" + best] if best else None
+    for k, v in answers.items():
+        if k.startswith("label:") and n in (k[6:], f"{k[6:]} {k[6:]}"): return v   # exact, or the label rendered twice
+    return None
 
 def pick_combobox(pg, el, val: str) -> bool:
     """Custom dropdowns (role=combobox, e.g. new Greenhouse boards): type, then click the option whose text equals the answer."""

@@ -52,9 +52,15 @@ def prepare_top(s, cand, limit: int) -> list[dict]:
                                                 E.Opportunity.status == "discovered")).all()
     rows.sort(key=lambda o: -(o.scores or {}).get("priority", 0)); out = []
     cap = C.DEFAULT_POLICY.get("per_company_30d", 1); since = dt.datetime.utcnow() - dt.timedelta(days=30)
-    def recent(company_id):   # applications already prepared or sent for this employer in the last 30 days
-        return s.scalar(select(func.count()).select_from(M.Application).join(M.Job).where(
+    def recent(company_id):   # EVA applications prepared or sent for this employer in the last 30 days (this run + restored ledger)
+        here = s.scalar(select(func.count()).select_from(M.Application).join(M.Job).where(
             M.Job.company_id == company_id, M.Application.created_at >= since, M.Application.state != "withdrawn")) or 0
+        ck = history.company_key(s.get(M.Company, company_id).name)
+        keys = {a.dedupe_key for a in s.scalars(select(M.Application))}
+        restored = s.scalar(select(func.count()).select_from(E.ExternalApplication).where(
+            E.ExternalApplication.source == "eva", E.ExternalApplication.company_key == ck, E.ExternalApplication.source_id.not_in(keys),
+            (E.ExternalApplication.applied_at == None) | (E.ExternalApplication.applied_at >= since))) or 0   # noqa: E711
+        return here + restored
     for o in rows[:limit * 5]:
         if len(out) >= limit: break
         j = s.get(M.Job, (o.reasons or {}).get("job_id"))

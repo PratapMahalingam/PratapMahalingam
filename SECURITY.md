@@ -35,3 +35,10 @@ Never commit `.env`, CVs, tokens, `data/`. Tests use synthetic data. Report issu
 - Telemetry, federation, cloud agents, plugin marketplaces and the daemon are off. Launch fuse: `RUFLO_AI_MAX_CONCURRENT=1`, 2/hour, 8/day (RuFlo daemon launches only). RuFlo has no dollar cap; `maxAgents` is policy, not a runtime limit.
 - Project permissions (`.claude/settings.json`): narrow allows (pytest, git add/commit, the single dev-branch push, installs); denies for force-push, push to main, other destructive git, `data/`, `.env*`, `.swarm`, raw sqlite, outbound POSTs; asks for Gmail, Tsenta apply/submit/reply, `elsewhere approve|authorize`, any other push.
 - Rollback: `python scripts/rollback_ruflo.py` (verified in a clean copy: 124 RuFlo-independent tests pass without RuFlo; `--restore` reinstates).
+
+## EVA additions (2026-12-29)
+- `security.check_url`: an unresolvable host is still refused, with one exception. Exactly the official ATS form hosts in `PROXIED_FORM_HOSTS` (Greenhouse, Lever, Ashby) are allowed when an HTTPS egress proxy is configured, because there the proxy resolves DNS and the container cannot. Test: `test_proxied_form_host_fallback_is_narrow`.
+- Browser label matching (`label_answer`) accepts only an exact label or the label rendered twice, never a prefix. A question that merely starts like an approved one is never answered. Test: `test_label_answer_is_exact_never_a_loose_prefix`.
+- EVA private state (KB, CV text, application history, ledger, academic records) leaves `~/.eva` only to the owner-only Command Centre database (`vault/*`, owner read/write rules), never to the repository. `tests/test_eva_pii_guard.py` checks tracked and untracked files.
+- The Command Centre page can only request an emergency stop. It cannot grant a mandate or approve a submission.
+- Mandates are not part of the bundle. Each fresh scheduled container starts without one, so the daily run cannot submit.

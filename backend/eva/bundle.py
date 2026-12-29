@@ -8,6 +8,7 @@ Bundle documents (collection `vault`):
   vault/kb, vault/cv                 private knowledge base and CV text
   vault/history_<n>                  past applications (chunks), for duplicate prevention only
   vault/ledger                       EVA's own applications, notification keys, applied commands, emergency stop
+  vault/academic                     non-job opportunities (funded PhDs, programmes) with deadlines and scores
 The public list of verified employer boards is committed in eva/boards_seed.json (public data)."""
 from __future__ import annotations
 import json, pathlib, re, datetime as dt
@@ -41,6 +42,11 @@ def dump(s, out: pathlib.Path) -> list[str]:
     ledger = {"apps": apps, "notification_keys": notes, "commands_done": json.loads(done.read_text()) if done.exists() else {},
               "emergency_stop": bool(P.get_setting(s, "emergency_stop", False)), "saved_at": dt.datetime.now(dt.timezone.utc).isoformat()}
     _w(out, "ledger", ledger); names.append("ledger")
+    cols = ("key", "fingerprint", "kind", "source", "title", "organisation", "country", "url", "deadline", "funding", "funding_evidence",
+            "positions", "classification", "scores", "reasons", "industries", "status", "hidden_gem", "first_seen", "last_seen")
+    acad = [{**{c: getattr(o, c) for c in cols}, "description": (o.description or "")[:3000]}
+            for o in s.scalars(select(E.Opportunity).where(E.Opportunity.kind != "job"))]
+    _w(out, "academic", {"rows": acad}); names.append("academic")
     big = [n for n in names if (out / f"{n}.json").stat().st_size > 250_000]
     if big: raise ValueError(f"bundle documents over the 256 KiB limit: {big}")
     return names
@@ -58,18 +64,31 @@ def restore(s, src: pathlib.Path) -> dict:
     lp = src / "ledger.json"
     if lp.exists():
         L = json.loads(lp.read_text())
+        from .history import company_key
         for a in L["apps"]:
-            if a["state"] not in LOCKED: continue
-            sid = a["dedupe_key"]
+            if a["state"] == "withdrawn": continue
+            sid = a["dedupe_key"]; when = dt.datetime.fromisoformat(str(a["updated_at"])[:19]) if a.get("updated_at") else None
             x = s.scalar(select(E.ExternalApplication).where(E.ExternalApplication.source == "eva", E.ExternalApplication.source_id == sid))
             if x is None: s.add(E.ExternalApplication(source="eva", source_id=sid, company=a["company"], title=a["title"], url=a.get("url"),
-                                                      status=a["state"], outcome="applied", fingerprint=sid, company_key=a["company"].lower()))
+                                                      status=a["state"], outcome="applied" if a["state"] in LOCKED else "prepared",
+                                                      fingerprint=sid, company_key=company_key(a["company"]), applied_at=when))
+            else: x.status = a["state"]
         for k in L["notification_keys"]:
             if not s.scalar(select(E.Notification.id).where(E.Notification.key == k)):
                 s.add(E.Notification(key=k, priority="low", category="restored", title="(restored)", body="", delivered={"claude_push": "restored", "telegram": "restored"}))
         (C.home() / "commands_done.json").write_text(json.dumps(L.get("commands_done", {})))
         if L.get("emergency_stop"): P.set_setting(s, "emergency_stop", True)
         res["ledger_apps"] = len(L["apps"]); res["notification_keys"] = len(L["notification_keys"])
+    ap = src / "academic.json"
+    if ap.exists():
+        n = 0
+        for r in json.loads(ap.read_text())["rows"]:
+            r = dict(r)
+            for c in ("deadline", "first_seen", "last_seen"):
+                if r.get(c): r[c] = dt.datetime.fromisoformat(str(r[c])[:19])
+            o = s.scalar(select(E.Opportunity).where(E.Opportunity.key == r["key"]))
+            if o is None: s.add(E.Opportunity(**r)); n += 1
+        res["academic_restored"] = n
     seeded = seed_boards(s); res["boards_seeded"] = seeded; s.commit(); return res
 
 def seed_boards(s) -> int:
@@ -90,6 +109,6 @@ def from_db_export(jsonl: pathlib.Path, out: pathlib.Path) -> list[str]:
     for line in jsonl.read_text().splitlines():
         if not line.strip(): continue
         d = json.loads(line); name = d["id"].split("/")[-1]
-        if not re.fullmatch(r"(?:kb|cv|ledger|history_\d+)", name): continue   # only known bundle documents
+        if not re.fullmatch(r"(?:kb|cv|ledger|academic|history_\d+)", name): continue   # only known bundle documents
         _w(out, name, d["data"]); names.append(name)
     return names
