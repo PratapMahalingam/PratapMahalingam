@@ -1,0 +1,4 @@
+{ "name": "elsewhere-web", "private": true, "version": "0.1.0",
+  "scripts": { "dev": "next dev -p 3000", "build": "next build", "start": "next start -p 3000" },
+  "dependencies": { "next": "^16.5.1", "react": "^19", "react-dom": "^19" },
+  "devDependencies": { "typescript": "^5", "@types/react": "^19", "@types/node": "^22" } }

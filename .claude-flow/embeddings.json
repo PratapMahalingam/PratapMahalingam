@@ -1,0 +1,20 @@
+{
+  "model": "all-MiniLM-L6-v2",
+  "modelPath": "/home/user/PratapMahalingam/.claude-flow/models",
+  "dimension": 384,
+  "cacheSize": 256,
+  "modelDownloaded": false,
+  "modelSkipReason": "@claude-flow/embeddings is not installed",
+  "hyperbolic": {
+    "enabled": true,
+    "curvature": -1,
+    "epsilon": 1e-15,
+    "maxNorm": 0.99999
+  },
+  "neural": {
+    "enabled": true,
+    "driftThreshold": 0.3,
+    "decayRate": 0.01
+  },
+  "initialized": "2026-12-09T04:21:09.225Z"
+}

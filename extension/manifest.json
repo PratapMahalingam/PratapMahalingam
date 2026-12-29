@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Elsewhere AI",
+  "version": "0.1.0",
+  "description": "Send the vacancy you are viewing to your own Elsewhere AI backend: ATS detection, visa/relocation evidence, match gates. Never submits anything.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
+  "action": { "default_popup": "popup.html", "default_title": "Elsewhere AI" },
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'self'" }
+}
