@@ -84,4 +84,18 @@ def export():
     from . import cycle as CY
     out(CY.export_state(_s()))
 
+@app.command()
+def dump(out_dir: str):
+    """Write the private state bundle (for the owner-only Command Centre database). Never write it inside the repository."""
+    import pathlib
+    from . import bundle
+    out(bundle.dump(_s(), pathlib.Path(out_dir)))
+
+@app.command()
+def restore(src_dir: str):
+    """Rebuild EVA_HOME and the ledger in a fresh container from a bundle read back from the Command Centre database."""
+    import pathlib
+    from . import bundle
+    out(bundle.restore(_s(), pathlib.Path(src_dir)))
+
 if __name__ == "__main__": app()

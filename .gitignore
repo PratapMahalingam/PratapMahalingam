@@ -30,3 +30,4 @@ screenshots/
 .claude/settings.json.bak-*
 .claude/settings.local.json
 .claude-flow/budget/
+.eva_sync/

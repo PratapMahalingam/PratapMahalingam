@@ -22,6 +22,15 @@ RELIABILITY = {"greenhouse": 92, "lever": 92, "ashby": 92, "smartrecruiters": 88
 def docs_required(text: str) -> list[str]:
     t = (text or "").lower(); return [k for k, rx in DOC_NEEDS if re.search(rx, t)]
 
+ENG_TITLE = re.compile(r"\b(?:software|hardware|firmware|frontend|front-end|backend|back-end|full[- ]?stack|machine learning|ml|rendering|engine|security|platform|"
+                       r"infrastructure|site reliability|devops|mechanical|electrical|civil|chemical|embedded|systems)\s+(?:software\s+)?(?:engineer|developer)\b|"
+                       r"\b(?:engineer|developer|sre)\b(?!.*\b(?:sales|solutions? (?:consultant|architect)|business|commercial)\b)", re.I)
+
+def needs_engineering_degree(title: str, kb_degrees: str = "") -> bool:
+    """Engineering/developer titles normally require an engineering or CS degree. Only a degree in the owner's KB unlocks them."""
+    if re.search(r"\b(?:sales|solutions?|business|commercial|customer|pre-?sales)\s+engineer", title or "", re.I): return False
+    return bool(ENG_TITLE.search(title or "")) and not re.search(r"computer science|software engineering|b\.?tech|b\.?e\b|m\.?tech|engineering", kb_degrees or "", re.I)
+
 def classify_job(job: dict, match: dict | None, source: str) -> dict:
     """job: title, description, status, country; match: Elsewhere Match.detail (+eligible, score)."""
     reasons, fails = [], []
@@ -36,6 +45,8 @@ def classify_job(job: dict, match: dict | None, source: str) -> dict:
         cls = "eligible_missing_docs" if missing else "eligible_ready"
         reasons = [f"Passes every hard gate; immigration evidence: {md.get('reasons_to_apply', ['?'])[0]}"] + ([f"Needs: {', '.join(missing)}"] if missing else [])
         if any("years of experience" in w for w in md.get("warnings", [])): cls = "stretch"; reasons.append("Asks for more experience than you have: stretch")
+        if needs_engineering_degree(job.get("title", ""), job.get("kb_degrees", "")):
+            cls = "stretch"; reasons.append("Engineering/developer role: usually requires an engineering or computer-science degree, which your verified record does not show")
     elif any(f.startswith("Score ") for f in gf): cls = "stretch"; reasons = ["Eligible on hard gates but weak match on content"] + gf
     else: cls = "ineligible"; reasons = gf or ["Did not pass eligibility gates"]
     return _out(cls, reasons, md, job, source)

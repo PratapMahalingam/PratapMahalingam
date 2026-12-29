@@ -46,7 +46,8 @@ def plan_answers(s, cand: M.Candidate, job: M.Job, fetch=S.http_fetch) -> dict:
             v = str(val).strip().lower()
             exact = [o for o in opts if o and o.strip().lower() == v]
             word = [o for o in opts if o and re.match(rf"{re.escape(v)}\b(?![\s-]*(?:t\b|ne\b|applicable))", o.strip().lower())]
-            val = exact[0] if len(exact) == 1 else word[0] if not exact and len(word) == 1 else None   # ambiguous or no match: leave for the owner
+            lead = [o for o in opts if o and re.match(rf"{re.escape(o.strip().lower())}\b", v) and o.strip().lower() in ("yes", "no")]   # "Yes, I am willing..." -> "Yes"
+            val = exact[0] if len(exact) == 1 else word[0] if not exact and len(word) == 1 else lead[0] if not exact and not word and len(lead) == 1 else None   # ambiguous or no match: owner
         entry = {"label": label, "required": req, "category": r["category"], "status": "answered" if val is not None else r["status"], "source": r.get("source"), "reason": r.get("reason")}
         if val is not None: answers["label:" + norm_label(label)] = val; entry["answer"] = val
         elif req: unresolved.append(entry)

@@ -25,6 +25,7 @@ def import_tsenta(s, path=None, outcomes: dict | None = None) -> dict:
     rows = json.loads((path or C.private("tsenta_applications.json")).read_text()) if not isinstance(path, list) else path
     new = 0
     for r in rows:
+        if not r.get("applicationId") or not r.get("companyName") or not r.get("jobTitle"): continue   # incomplete export rows carry no usable identity
         ex = s.scalar(select(E.ExternalApplication).where(E.ExternalApplication.source == "tsenta", E.ExternalApplication.source_id == r["applicationId"]))
         loc = ", ".join(r.get("locations") or []) or None
         fp = S.fingerprint(r["companyName"], r["jobTitle"], _country(r.get("locations")), loc)

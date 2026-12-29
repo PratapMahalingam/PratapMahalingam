@@ -9,6 +9,7 @@ CATS = [
  ("declaration", r"i (?:agree|certify|declare|consent|acknowledge)|terms and conditions|privacy (?:policy|notice)|background check|criminal|convict|drug test|non-?compete|legally binding"),
  ("sponsorship", r"sponsor"),
  ("work_authorisation", r"authori[sz]ed to work|right to work|work authori[sz]ation|eligible to work|legally (?:able|entitled|permitted) to work|work permit|visa status"),
+ ("location", r"\baddress\b|where (?:are you|do you|will you) (?:currently )?(?:be )?(?:located|based|live|working)|from which you (?:plan|intend) (?:on|to) work|current (?:city|location)|city of residence"),
  ("relocation", r"relocat"),
  ("salary", r"salary|compensation|pay expectation|expected pay|remuneration|ctc"),
  ("notice", r"notice period|when (?:can|could) you start|start date|availab(?:le|ility) to start|earliest start"),
@@ -29,6 +30,7 @@ def answer_question(question: str, profile: dict, *, country: str | None = None,
     def res(status, answer=None, reason=None, ev=None, source=None): return {"category": cat, "status": status, "answer": answer, "reason": reason, "evidence_ids": ev or [], "source": source}
     if cat == "demographic": return res("needs_user", reason="Demographic/sensitive questions are never answered automatically; choose 'prefer not to say' or answer yourself.")
     if cat == "declaration": return res("needs_user", reason="Legally binding or consent declarations require your own confirmation.")
+    if cat == "location": return res("needs_user", reason="Your address or working location is personal and never inferred from other answers.")
     ex = bank.get(_norm(question))
     if ex and cat not in ("sponsorship", "work_authorisation"): return res("answered", ex["value"], source="user-approved answer bank")
     if cat in ("sponsorship", "work_authorisation"):

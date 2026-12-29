@@ -30,9 +30,11 @@ def scan(s, fetch=S.http_fetch) -> dict:
 
 def classify_jobs(s, cand) -> dict:
     S.run_matching(s, cand); counts = {}
+    try: degrees = " ".join(json.dumps(e) for e in KB.load_kb().get("education", []) if e.get("status") in ("verified", "cv_stated"))
+    except FileNotFoundError: degrees = ""
     for m in s.scalars(select(M.Match).where(M.Match.candidate_id == cand.id)):
         j = s.get(M.Job, m.job_id); d = dict(m.detail or {}); d["eligible"] = m.eligible; d["score"] = m.score
-        r = scoring.classify_job({"title": j.title, "description": j.description or "", "status": j.status, "country": j.country, "salary_text": j.salary_text}, d, "ats")
+        r = scoring.classify_job({"title": j.title, "description": j.description or "", "status": j.status, "country": j.country, "salary_text": j.salary_text, "kb_degrees": degrees}, d, "ats")
         counts[r["classification"]] = counts.get(r["classification"], 0) + 1
         key = f"job:{j.canonical_key}"
         o = s.scalar(select(E.Opportunity).where(E.Opportunity.key == key))

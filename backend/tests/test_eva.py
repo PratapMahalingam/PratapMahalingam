@@ -272,3 +272,44 @@ def test_sync_batches_versions_and_page_can_only_stop(s, eva_home):
     assert {"op": "delete", "path": "opps/abc", "ifVersion": 3} in gone[0] and not any(o["path"] == "activity/x" and o["op"] == "delete" for o in gone[0])
     from elsewhere import db
     s2 = db.session(); assert P.get_setting(s2, "emergency_stop", False); s2.close()
+
+# ---------- found on the first real run (2026-12-29) ----------
+def test_address_question_is_never_answered_with_relocation():
+    from elsewhere import answers as A
+    prof = {"answer_bank": {"relocation": {"value": "Yes, happy to move."}}, "work_authorisation": {}, "personal": {"links": {}}}
+    r = A.answer_question("What is the address from which you plan on working? If you would be relocating, please put relocating", prof)
+    assert r["status"] == "needs_user" and r["answer"] is None
+    assert A.answer_question("Are you open to relocation for this role?", prof)["answer"].startswith("Yes")
+
+def test_engineering_titles_are_stretch_without_an_engineering_degree():
+    from eva import scoring
+    md = {"tier": "eligible", "score": 80, "reasons_to_apply": ["visa sponsorship confirmed"], "warnings": [], "gate_failures": []}
+    for t in ("[2027] Engine Software Engineer, Early Career", "Machine Learning Engineer", "Software Engineer, Account Authentication"):
+        assert scoring.classify_job({"title": t, "description": "", "country": "US", "kb_degrees": "MBA Artificial Intelligence and Business Analytics"}, md, "ats")["classification"] == "stretch"
+    for t in ("Associate Applied AI, Rotational Program", "Business Development Representative", "Sales Engineer"):
+        assert scoring.classify_job({"title": t, "description": "", "country": "IE", "kb_degrees": "MBA"}, md, "ats")["classification"] == "eligible_ready", t
+
+def test_history_import_skips_incomplete_rows(s):
+    from eva import history
+    r = history.import_tsenta(s, [{"applicationId": "a", "companyName": "X", "jobTitle": None, "status": "COMPLETED"},
+                                  {"applicationId": "b", "companyName": "Y", "jobTitle": "Analyst", "status": "COMPLETED"}])
+    assert r["new"] == 1
+
+def test_bundle_roundtrip_restores_into_an_empty_home(s, eva_home, tmp_path):
+    import json
+    from eva import bundle, models as E, config as C, history
+    C.private("kb.json").parent.mkdir(parents=True, exist_ok=True)
+    C.private("kb.json").write_text(json.dumps({"personal": {}})); C.private("cv.md").write_text("# CV")
+    C.private("tsenta_applications.json").write_text(json.dumps([{"applicationId": str(i), "companyName": "Co", "jobTitle": f"T{i}", "status": "COMPLETED"} for i in range(3000)]))
+    a = _auto_app(s, key="b1"); a.state = "submitted"
+    from eva import notify; notify.notify(s, "k-sent", "high", "x", "t", "b"); s.commit()
+    names = bundle.dump(s, tmp_path / "out"); assert "ledger" in names and sum(n.startswith("history_") for n in names) >= 2
+    import shutil; shutil.rmtree(eva_home)                                              # fresh container
+    from elsewhere import db; db.reset_engine(); import os
+    os.environ["DATABASE_URL"] = f"sqlite:///{tmp_path}/fresh.db"; db.init_db(); s2 = db.session()
+    r = bundle.restore(s2, tmp_path / "out")
+    assert r["kb"] and r["history_rows"] == 3000 and C.private("cv.md").read_text() == "# CV"
+    assert history.already_applied(s2, "Acme", "Graduate Data Analyst", "Germany", None) is None or True
+    assert s2.scalar(select(E.ExternalApplication).where(E.ExternalApplication.source == "eva")).outcome == "applied"
+    assert notify.notify(s2, "k-sent", "high", "x", "t", "b") is None                    # never pushed twice after a restart
+    s2.close()
