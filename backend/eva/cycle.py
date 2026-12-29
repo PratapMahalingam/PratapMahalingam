@@ -51,10 +51,15 @@ def prepare_top(s, cand, limit: int) -> list[dict]:
     rows = s.scalars(select(E.Opportunity).where(E.Opportunity.kind == "job", E.Opportunity.classification.in_(("eligible_ready", "eligible_missing_docs")),
                                                 E.Opportunity.status == "discovered")).all()
     rows.sort(key=lambda o: -(o.scores or {}).get("priority", 0)); out = []
-    for o in rows[:limit * 3]:
+    cap = C.DEFAULT_POLICY.get("per_company_30d", 1); since = dt.datetime.utcnow() - dt.timedelta(days=30)
+    def recent(company_id):   # applications already prepared or sent for this employer in the last 30 days
+        return s.scalar(select(func.count()).select_from(M.Application).join(M.Job).where(
+            M.Job.company_id == company_id, M.Application.created_at >= since, M.Application.state != "withdrawn")) or 0
+    for o in rows[:limit * 5]:
         if len(out) >= limit: break
         j = s.get(M.Job, (o.reasons or {}).get("job_id"))
         if not j or j.status != "discovered": continue
+        if recent(j.company_id) >= cap: continue   # the per-employer limit; the best-ranked role per employer goes first
         try: r = AP.prepare(s, cand, j, mode="autonomous")
         except Exception as e:  # noqa
             s.rollback(); log(s, "forge", "prepare_failed", f"{j.company.name}: {j.title}: {type(e).__name__}", ok=False, error=str(e)[:500]); s.commit(); continue

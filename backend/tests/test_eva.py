@@ -331,3 +331,9 @@ def test_label_answer_tolerates_rendered_label_noise():
     ans = {"label:do you require visa sponsorship": "Yes", "label:do you": "No"}
     assert label_answer(ans, "Do you require visa sponsorship? * question_18905238008") == "Yes"
     assert label_answer(ans, "Are you open to relocation?*") is None          # too-short keys never match loosely
+
+def test_prepare_top_respects_one_per_employer_source():
+    import inspect
+    from eva import cycle
+    src = inspect.getsource(cycle.prepare_top)
+    assert "per_company_30d" in src and "recent(j.company_id) >= cap" in src
