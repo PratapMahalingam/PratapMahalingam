@@ -358,3 +358,19 @@ def test_fresh_container_keeps_academic_open_apps_and_employer_cap(s, eva_home, 
     monkeypatch.setattr(AP, "prepare", lambda *x, **k: called.append(1) or {"state": "awaiting_review"})
     assert cycle.prepare_top(s2, None, 3) == [] and not called                                  # one per employer per 30 days
     s2.close()
+
+def test_owner_answers_apply_only_to_their_employer(s, eva_home, monkeypatch):
+    from elsewhere import profile as PR
+    import json
+    from eva import apply as AP, config as C, history
+    from elsewhere.browser_agent import norm_label
+    C.private("kb.json").parent.mkdir(parents=True, exist_ok=True)
+    C.private("kb.json").write_text(json.dumps({"owner_settings": {"label_answers": {history.company_key("Acme"): {norm_label("Have you interviewed here before?"): "No"}}}}))
+    a = _auto_app(s, key="own1"); cand = s.get(M.Candidate, a.candidate_id)
+    qs = {"questions": [{"label": "Have you interviewed here before?", "required": True, "fields": [{"name": "q1", "values": [{"label": "Yes"}, {"label": "No"}]}]}]}
+    monkeypatch.setattr(PR, "require_confirmed", lambda s, c: {"answer_bank": {}, "personal": {"links": {}}})
+    p = AP.plan_answers(s, cand, a.job, fetch=lambda u: qs)
+    assert p["answers"]["label:have you interviewed here before"] == "No" and not p["unresolved"]
+    a.job.company.name = "Other Co"
+    p2 = AP.plan_answers(s, cand, a.job, fetch=lambda u: qs)
+    assert "label:have you interviewed here before" not in p2["answers"]

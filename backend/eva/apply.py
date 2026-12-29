@@ -8,7 +8,7 @@ import re
 from sqlalchemy import select
 from elsewhere import models as M, services as S, profile as PR, answers as A, policy as P
 from elsewhere.browser_agent import norm_label
-from . import forge, history, config as C, models as E
+from . import forge, history, config as C, models as E, kb as KB
 
 GH_QUESTIONS = "https://boards-api.greenhouse.io/v1/boards/{board}/jobs/{jid}?questions=true"
 STD = {"first_name": "first_name", "last_name": "last_name", "email": "email", "phone": "phone"}
@@ -29,6 +29,8 @@ def plan_answers(s, cand: M.Candidate, job: M.Job, fetch=S.http_fetch) -> dict:
     for k in ("linkedin", "github", "portfolio"):
         if links.get(k): answers[k] = links[k]
     questions = []
+    # the owner's own answers to this employer's questions (kb.json owner_settings.label_answers[<company key>][<normalised label>])
+    owner = (KB.settings().get("label_answers") or {}).get(history.company_key(job.company.name), {})
     if job.company.ats == "greenhouse":
         try:
             data = fetch(GH_QUESTIONS.format(board=job.company.board_id, jid=job.canonical_key.split(":", 2)[2]))
@@ -41,6 +43,8 @@ def plan_answers(s, cand: M.Candidate, job: M.Job, fetch=S.http_fetch) -> dict:
         if fname in ("first_name", "last_name", "email", "phone", "resume", "resume_text", "cover_letter", "cover_letter_text"): continue
         r = A.answer_question(label, prof, country=job.country)
         val = r.get("answer")
+        mine = owner.get(norm_label(label))
+        if mine is not None: val, r = mine, {**r, "status": "answered", "source": "owner (this employer)", "category": r.get("category")}   # owner's own answer wins
         opts = [v.get("label") for f in fields for v in (f.get("values") or [])]
         if val is not None and opts:   # select boxes: the answer must be one of the employer's options, matched exactly
             v = str(val).strip().lower()
