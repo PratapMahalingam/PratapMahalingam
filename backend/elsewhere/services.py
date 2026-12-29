@@ -153,7 +153,9 @@ def record_outcome(s, app_id: int, *, confirmation_text: str | None, reference: 
     a = s.get(M.Application, app_id)
     if confirmation_text and confirmation_text.strip():
         used = s.scalar(select(M.Approval).where(M.Approval.application_id == app_id, M.Approval.status == "consumed"))
-        if used is None: raise PermissionError("cannot record 'submitted': no consumed approval exists for this application")
+        mandated = a.state == "applying" and s.scalar(select(M.AuditLog.id).where(M.AuditLog.action == "mandate_used")
+                                                      .where(M.AuditLog.detail["application_id"].as_integer() == app_id))
+        if used is None and not mandated: raise PermissionError("cannot record 'submitted': no consumed approval or mandate use exists for this application")
         a.state = "submitted"
         s.add(M.Receipt(application_id=a.id, payload=payload or {}, confirmation_text=confirmation_text, confirmation_reference=reference, screenshot_path=screenshot))
     else:

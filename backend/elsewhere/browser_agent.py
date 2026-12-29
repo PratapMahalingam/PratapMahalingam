@@ -36,8 +36,13 @@ def label_of(page, el) -> str:
     return el.evaluate("""e=>{const l=e.labels&&e.labels[0]?e.labels[0].innerText:'';
         return [l,e.getAttribute('aria-label'),e.placeholder,e.name,e.id].filter(Boolean).join(' ')}""")
 
+def norm_label(t: str) -> str: return re.sub(r"[^a-z0-9]+", " ", (t or "").lower()).strip()[:120]
+
 def run_application(application_id: int, form_url: str, answers: dict, resume_path: str, *, checkpoint_dir="data/checkpoints",
-                    screenshot_dir="data/screenshots", allow_local=False, headless=True) -> dict:
+                    screenshot_dir="data/screenshots", allow_local=False, headless=True, dry_run=False, actor="browser-agent",
+                    cover_letter_path: str | None = None) -> dict:
+    """dry_run=True fills and validates everything, screenshots the review state and STOPS before the final click (nothing is sent).
+    `answers` may hold 'label:<normalised label>' keys for employer-specific questions (exact text approved in the plan)."""
     host = urlparse(form_url).hostname
     security.check_url(form_url, allow_local=allow_local)
     cp = Checkpoint(f"{checkpoint_dir}/app_{application_id}.json"); cp.save(state="init", url=form_url)
@@ -64,9 +69,12 @@ def run_application(application_id: int, form_url: str, answers: dict, resume_pa
                 if t in ("hidden", "submit", "button"): continue
                 lab = label_of(pg, el); name = el.get_attribute("name") or lab
                 if t == "file":
-                    el.set_input_files(resume_path); log.append({"upload": name}); filled[name] = "<resume>"; continue
+                    is_cl = bool(re.search(r"cover", lab, re.I))
+                    if is_cl and not cover_letter_path: continue
+                    el.set_input_files(cover_letter_path if is_cl else resume_path); log.append({"upload": name}); filled[name] = "<cover_letter>" if is_cl else "<resume>"; continue
                 key = next((k for k, rx in SENSITIVE if re.search(rx, lab, re.I)), None) or next((k for k, rx in SIMPLE if re.search(rx, lab, re.I)), None)
                 val = answers.get(key) if key else None
+                if val is None: val = answers.get("label:" + norm_label(lab))
                 if val is None:
                     required = el.get_attribute("required") is not None or "*" in lab
                     if required: missing.append({"field": lab.strip()[:120], "kind": "sensitive" if key in dict(SENSITIVE) else "unmapped"})
@@ -78,12 +86,16 @@ def run_application(application_id: int, form_url: str, answers: dict, resume_pa
             if req_missing:
                 cp.save(state="needs_user_input", step=step, questions=req_missing); b.close(); return {"state": "needs_user_input", "questions": req_missing, "log": log}
             final = pg.get_by_role("button", name=re.compile(r"submit application|submit$", re.I))
+            if final.count() and final.first.is_visible() and dry_run:
+                shot = pathlib.Path(screenshot_dir) / f"app_{application_id}_dryrun.png"; shot.parent.mkdir(parents=True, exist_ok=True); pg.screenshot(path=str(shot), full_page=True)
+                cp.save(state="dry_run_ready", step=step, screenshot=str(shot)); b.close()
+                return {"state": "dry_run_ready", "screenshot": str(shot), "filled": sorted(filled), "log": log}
             if final.count() and final.first.is_visible():
                 with session() as s:
                     from . import approvals as AP
                     app_row = s.get(M.Application, application_id)
                     ph = AP.packet_hash(AP.build_packet(s, app_row, form_url=form_url, resume_sha256=AP.file_sha256(resume_path), answers=answers))
-                    d = P.authorize_submission(s, application_id, "browser-agent", packet_hash=ph, consume=True); s.commit()
+                    d = P.authorize_submission(s, application_id, actor, packet_hash=ph, consume=True); s.commit()
                 if not d.allowed:
                     cp.save(state="authorisation_denied", reasons=d.reasons); b.close(); return {"state": "authorisation_denied", "reasons": d.reasons, "log": log}
                 cp.save(state="submitting", step=step)
@@ -93,7 +105,7 @@ def run_application(application_id: int, form_url: str, answers: dict, resume_pa
                 ok = CONFIRM.search(body); ref = REF.search(body)
                 with session() as s:
                     S.record_outcome(s, application_id, confirmation_text=ok.group(0) if ok else None, reference=ref.group(1) if ref else None,
-                                     payload={"form_url": form_url, "fields": filled, "history": log}, screenshot=str(cshot)); s.commit()
+                                     payload={"form_url": form_url, "fields": filled, "history": log}, screenshot=str(cshot), actor=actor); s.commit()
                 st = "submitted" if ok else "submission_uncertain"; cp.save(state=st); b.close(); return {"state": st, "reference": ref.group(1) if ref else None, "log": log}
             nxt = pg.get_by_role("button", name=re.compile(r"next|continue|review", re.I))
             if not nxt.count(): break

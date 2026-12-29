@@ -244,3 +244,17 @@ class AiUsage(Base):
     tokens_out: Mapped[int] = mapped_column(Integer, default=0)
     estimated: Mapped[bool] = mapped_column(Boolean, default=True)   # True when token counts are length-based estimates
     cost_usd: Mapped[float | None] = mapped_column(Float)            # None = no price configured (never guessed)
+
+class Mandate(Base):
+    """Owner-signed standing authorisation for autonomous submission within a scope. Created only with password re-auth;
+    expires; revocable; never covers academic submissions, referees, signatures or declarations."""
+    __tablename__ = "mandates"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    scope: Mapped[dict] = mapped_column(JSON)
+    scope_hash: Mapped[str] = mapped_column(String(64))
+    approver_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    status: Mapped[str] = mapped_column(String(12), default="active")   # active | revoked | expired
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+    expires_at: Mapped[dt.datetime] = mapped_column(DateTime)
+    uses: Mapped[int] = mapped_column(Integer, default=0)
+

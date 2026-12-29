@@ -52,7 +52,8 @@ def authorize_submission(s, application_id: int, actor: str, *, packet_hash: str
     def deny(r): d.allowed = False; d.reasons.append(r)
     if a is None: return Decision(False, ["application not found"])
     if get_setting(s, "emergency_stop", False): deny("emergency stop is active")
-    if get_setting(s, "automation_paused", False) and actor in ("scheduler", "autonomous"): deny("automation is paused")
+    AUTO = ("scheduler", "autonomous", "eva-apply")   # every autonomous actor gets the autonomous gates (mirrors mandates.AUTONOMOUS_ACTORS)
+    if get_setting(s, "automation_paused", False) and actor in AUTO: deny("automation is paused")
     if a.state == "submission_uncertain": deny("previous outcome uncertain; never auto-retried, user must verify manually")
     if a.state in ("submitted", "interviewing", "offer", "rejected", "applying"): deny(f"already {a.state}")
     if a.state not in ("awaiting_review", "approved", "preparing", "shortlisted"): deny(f"state '{a.state}' cannot be submitted")
@@ -69,7 +70,7 @@ def authorize_submission(s, application_id: int, actor: str, *, packet_hash: str
     if len(same_co) >= lim["per_company_30d"]: deny(f"per-company limit reached ({len(same_co)}/{lim['per_company_30d']} in 30 days)")
     for x in same_co:   # pause while interviewing/offer at this company
         if x.state in ("interviewing", "offer") and now - x.updated_at < dt.timedelta(days=lim["interview_pause_days"]): deny(f"paused: already {x.state} at this company")
-    if actor in ("scheduler", "autonomous"):
+    if actor in AUTO:
         cfg = get_setting(s, "auto_apply", DEFAULT_AUTO)
         if a.mode != "autonomous" or not cfg["enabled"]: deny("autonomous mode not explicitly enabled")
         else:
@@ -85,8 +86,17 @@ def authorize_submission(s, application_id: int, actor: str, *, packet_hash: str
                     M.Application.mode == "autonomous", M.Application.state.in_(SUBMITTED_LIKE), M.Application.updated_at >= now - dt.timedelta(days=days)))
                 if n >= cap: deny(f"{label} cap reached ({n}/{cap})")
     # EVERY actor (manual, scheduler, autonomous, agent) needs a valid, unexpired, unused approval bound to this exact payload.
-    ap, why = AP.check(s, a.id, packet_hash, now)
-    if ap is None: deny(why)
-    if d.allowed and consume and ap is not None: AP.consume(s, ap, now)
-    audit(s, actor, "authorize_submission", application_id=a.id, allowed=d.allowed, consumed=bool(d.allowed and consume), reasons=d.reasons)
+    # ...or, for autonomous actors only, an active owner-signed standing mandate whose scope covers this exact application.
+    ap, why = AP.check(s, a.id, packet_hash, now); md = None
+    if ap is None:
+        from . import mandates as MD
+        md, mwhy = MD.covers(s, a, actor, now)
+        if md is None: deny(why if actor not in MD.AUTONOMOUS_ACTORS else f"{why}; {mwhy}")
+    if d.allowed and consume:
+        if ap is not None: AP.consume(s, ap, now)
+        elif md is not None:
+            from . import mandates as MD
+            MD.use(s, md, a.id); a.state = "applying"
+    audit(s, actor, "authorize_submission", application_id=a.id, allowed=d.allowed, consumed=bool(d.allowed and consume), reasons=d.reasons,
+          basis="approval" if ap is not None else "mandate" if md is not None else None)
     return d

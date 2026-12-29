@@ -6,9 +6,11 @@ SYN = pathlib.Path(__file__).parent / "synthetic"
 @pytest.fixture(scope="module")
 def site():
     (SYN / "robots.txt").write_text("User-agent: *\nDisallow: /private/\n")
+    import datetime as _dt, re as _re   # a dated copy keeps the freshness gate meaningful whatever today's date is
+    (SYN / "job_fresh.html").write_text(_re.sub(r'"datePosted":"[^"]+"', f'"datePosted":"{_dt.date.today().isoformat()}"', (SYN / "job.html").read_text()))
     h = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(SYN)); h.log_message = lambda *a, **k: None
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), h); threading.Thread(target=srv.serve_forever, daemon=True).start()
-    yield f"http://127.0.0.1:{srv.server_port}"; srv.shutdown(); (SYN / "robots.txt").unlink()
+    yield f"http://127.0.0.1:{srv.server_port}"; srv.shutdown(); (SYN / "robots.txt").unlink(); (SYN / "job_fresh.html").unlink()
 
 def test_parse_jobposting_jsonld():
     j = jsonld.parse_jobposting((SYN / "job.html").read_text(), "https://x.test/j")[0]
@@ -20,9 +22,9 @@ def test_fetch_respects_ssrf_and_robots(site):
     with pytest.raises(PermissionError): jsonld.fetch_jobposting(site + "/private/job.html", allow_local=True)
 
 def test_import_custom_page_end_to_end(s, site):
-    cand = S.seed_candidate(s); r = IM.import_url(s, cand, site + "/job.html", allow_local=True)
+    cand = S.seed_candidate(s); r = IM.import_url(s, cand, site + "/job_fresh.html", allow_local=True)
     assert r["ok"] and r["source"] == "employer_site" and r["visa"] == "visa_sponsorship_confirmed" and r["company"] == "Synthetic GmbH" and r["eligible"] is True
-    r2 = IM.import_url(s, cand, site + "/job.html", allow_local=True); assert r2["job_id"] == r["job_id"] and s.query(M.Job).count() == 1     # idempotent
+    r2 = IM.import_url(s, cand, site + "/job_fresh.html", allow_local=True); assert r2["job_id"] == r["job_id"] and s.query(M.Job).count() == 1     # idempotent
 
 def test_restricted_board_never_fetched_only_user_page_data(s, monkeypatch):
     called = []; monkeypatch.setattr(jsonld.httpx, "get", lambda *a, **k: called.append(a) or (_ for _ in ()).throw(AssertionError("must not fetch")))

@@ -32,7 +32,7 @@ def answer_question(question: str, profile: dict, *, country: str | None = None,
     ex = bank.get(_norm(question))
     if ex and cat not in ("sponsorship", "work_authorisation"): return res("answered", ex["value"], source="user-approved answer bank")
     if cat in ("sponsorship", "work_authorisation"):
-        w = wa.get(country or "")
+        w = wa.get(country or "") or wa.get("*")   # "*" = the owner's stated default for every country not listed
         if not w: return res("needs_user", reason=f"No work-authorisation answer stored for {country or 'this country'}; set it explicitly (never guessed).")
         v = w["requires_sponsorship"] if cat == "sponsorship" else w["authorised"]
         return res("answered", "Yes" if v else "No", source=f"user-stated work authorisation for {country}")
